@@ -4,3 +4,9 @@ bin/
 obj/
 src/Cruce.Server/wwwroot/
 *.user
+.env
+.env.*
+secrets.json
+*.pfx
+*.p12
+.vs/

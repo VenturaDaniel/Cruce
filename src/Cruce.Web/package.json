@@ -1,6 +1,10 @@
 {
   "name": "cruce-web",
   "private": true,
+  "engines": {
+    "node": ">=24.15.0 <25",
+    "pnpm": "11.25.0"
+  },
   "packageManager": "pnpm@11.25.0",
   "scripts": {
     "build": "ng build",

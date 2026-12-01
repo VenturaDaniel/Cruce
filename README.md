@@ -1,41 +1,75 @@
 # CRUCE
 
-Primer flujo de acceso con Angular, ASP.NET Core y Auth0. ASP.NET Core sirve la interfaz y mantiene la sesión en una cookie segura bajo el mismo origen.
+Plataforma para conectar profesionales de relaciones públicas y periodistas.
+Actualmente están implementados el acceso con Auth0, la sesión persistente y el cierre.
 
-## Abrir la web local
+## Preparar otro equipo
 
-Usa .NET 10, Node.js 24.15 o posterior dentro de la rama 24 y pnpm 11.25.0. Desde PowerShell, en la raíz del workspace:
+Instala Git, PowerShell 7, un SDK estable de .NET 10 y Node.js 24.15 o posterior
+de la rama 24. Instala pnpm con npm install --global pnpm@11.25.0.
+Puedes trabajar con VS Code, Visual Studio o Rider.
 
 ```powershell
-dotnet dev-certs https --trust
-pnpm --dir src/Cruce.Web install --frozen-lockfile
-pnpm --dir src/Cruce.Web build
-dotnet run --project src/Cruce.Server --launch-profile https
+git clone https://github.com/VenturaDaniel/Cruce.git
+cd Cruce
+pwsh -File ./scripts/Setup.ps1 -TrustCertificate
+pwsh -File ./scripts/Start.ps1
 ```
 
-Abre [CRUCE en localhost](https://localhost:7240/) y mantén el servidor en ejecución. Durante el desarrollo, la web abre antes de configurar Auth0 y muestra cómo habilitar el acceso. Para recompilar Angular al cambiar archivos, ejecuta `pnpm --dir src/Cruce.Web watch` en otra terminal.
+Abre [CRUCE local](https://localhost:7240/). Mantén la terminal abierta.
+Usa Ctrl+C para detenerlo. Start compila Angular y arranca ASP.NET Core.
+Puedes usar Start.ps1 -SkipBuild si Angular ya está compilado.
+Los scripts resuelven las rutas desde su ubicación.
 
-## Activar el inicio de sesión
+## Configurar Auth0
 
-En Auth0 se necesita una aplicación de tipo **Regular Web Application** para desarrollo.
+Usa la aplicación **Regular Web Application** del tenant de desarrollo.
+En su pestaña **URLs** deben figurar estas direcciones.
 
-| Campo en Auth0 | Valor local |
+| Campo | Valor |
 |---|---|
-| Allowed Callback URLs | `https://localhost:7240/callback` |
-| Allowed Logout URLs | `https://localhost:7240/` |
-
-Guarda las credenciales desde PowerShell, en la raíz del workspace. Sustituye los valores de ejemplo por los de la aplicación de Auth0. El dominio va sin `https://`.
+| Allowed Callback URLs | https://localhost:7240/callback |
+| Allowed Logout URLs | https://localhost:7240/ |
 
 ```powershell
-dotnet user-secrets set "Auth0:Domain" "<dominio-del-tenant>" --project src/Cruce.Server
-dotnet user-secrets set "Auth0:ClientId" "<client-id>" --project src/Cruce.Server
-dotnet user-secrets set "Auth0:ClientSecret" "<client-secret>" --project src/Cruce.Server
+pwsh -File ./scripts/Configure-Auth0.ps1 -Domain dev-psb3jg4bfdfxfpjl.us.auth0.com -ClientId JA65q9iyq8kHEu9fmJuqSnpKiufpipm7
 ```
 
-Reinicia el servidor después de guardar las credenciales.
+El script solicita el Client Secret mediante entrada oculta y lo guarda en .NET
+User Secrets, fuera del repositorio. Obtén el secreto en Auth0 y configúralo en cada
+equipo. Reinicia el servidor para aplicarlo. User Secrets es un almacén de desarrollo.
+El despliegue usará el mecanismo de secretos del alojamiento elegido.
 
-## Prueba de acceso
+Durante el desarrollo la pantalla puede abrir antes de configurar Auth0 y muestra
+un aviso. El acceso real requiere las tres claves. Auth0 genera los correos de
+verificación y recuperación. Su envío mediante Postmark queda por configurar.
 
-Inicia sesión desde CRUCE, completa la autenticación en Auth0 y comprueba que la sesión siga activa al recargar la página. Cierra la sesión y verifica que CRUCE vuelva a mostrar el botón de acceso.
+## Trabajar y verificar
 
-Los correos de verificación y recuperación los genera Auth0. Cuando se configure Postmark como proveedor de entrega, el ajuste se realiza en **Branding → Email Provider** del tenant de Auth0.
+En otra terminal, pnpm --dir src/Cruce.Web watch recompila Angular mientras editas.
+Recarga el navegador tras la compilación. Reinicia el backend cuando cambies C#.
+
+Setup.ps1 restaura desde el lockfile y compila ambos proyectos. Para la prueba
+funcional, inicia sesión desde CRUCE, completa Auth0, recarga y cierra sesión.
+El usuario confirmó los tres recorridos en desarrollo. El repositorio todavía
+no incorpora una suite de pruebas automatizadas.
+
+## Sincronizar avances
+
+Antes de trabajar en otro equipo, ejecuta git pull --ff-only. Al terminar:
+
+```powershell
+git status
+git add .
+git commit -m "Describe el avance"
+git push
+```
+
+Git incluye el código y la documentación de la raíz. Las dependencias y compilaciones
+se regeneran localmente y las credenciales se configuran en cada equipo.
+
+## Continuar el desarrollo
+
+- [Estado y próximos pasos](docs/estado-del-proyecto.md).
+- [Arquitectura y configuración](docs/arquitectura.md).
+- [Problemas frecuentes](docs/desarrollo-local.md).
