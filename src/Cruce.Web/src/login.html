@@ -1,0 +1,42 @@
+<header class="site-header">
+  <a class="wordmark" href="/" aria-label="CRUCE inicio">CRUCE</a>
+</header>
+
+<main>
+  <section class="access-panel" aria-labelledby="access-heading">
+    @let state = access();
+    @switch (state.status) {
+      @case ('checking') {
+        <h1 id="access-heading">Accede a CRUCE</h1>
+        <p role="status">Comprobando tu sesión…</p>
+      }
+      @case ('signed-in') {
+        <h1 id="access-heading">Sesión iniciada</h1>
+        @if (state.name) {
+          <p>Has ingresado como {{ state.name }}.</p>
+        }
+        <form action="/auth/logout" method="post">
+          <input type="hidden" name="__RequestVerificationToken" [value]="state.logoutToken">
+          <button type="submit" class="action action-secondary">Cerrar sesión</button>
+        </form>
+      }
+      @case ('error') {
+        <h1 id="access-heading">Accede a CRUCE</h1>
+        <p role="alert">No se pudo comprobar tu sesión.</p>
+        <button type="button" class="action" (click)="checkSession()">Volver a intentar</button>
+      }
+      @case ('setup-required') {
+        <h1 id="access-heading">Accede a CRUCE</h1>
+        <p>La pantalla de acceso está disponible. Configura Auth0 para habilitar el inicio de sesión.</p>
+      }
+      @default {
+        <h1 id="access-heading">Accede a CRUCE</h1>
+        <p>El punto de encuentro para periodistas y profesionales de relaciones públicas.</p>
+        @if (loginFailed) {
+          <p class="feedback" role="alert">El inicio de sesión no se completó. Puedes volver a intentarlo.</p>
+        }
+        <a href="/auth/login" class="action">Iniciar sesión</a>
+      }
+    }
+  </section>
+</main>
