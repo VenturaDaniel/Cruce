@@ -1,0 +1,296 @@
+<div class="workspace">
+  <nav class="side-nav" aria-label="Panel profesional">
+    <p class="panel-label">{{ label(me()?.profile?.professionalRole || '') || 'Mi cuenta' }}</p>
+    <button type="button" (click)="navigate('home')" [class.selected]="screen() === 'home'">Inicio</button>
+    @if (me()?.profile?.professionalRole) {
+      <button type="button" (click)="navigate('discover')" [class.selected]="screen() === 'discover'">{{ isJournalist() ? 'Explorar oportunidades' : 'Solicitudes de periodistas' }}</button>
+      @if (can(isJournalist() ? 'requests.create' : 'opportunities.create')) {
+        <button type="button" (click)="navigate('publish')" [class.selected]="screen() === 'publish'">{{ isJournalist() ? 'Publicar solicitud' : 'Publicar oportunidad' }}</button>
+      }
+      <button type="button" (click)="navigate('own')" [class.selected]="screen() === 'own'">{{ isJournalist() ? 'Mis solicitudes' : 'Mis publicaciones' }}</button>
+      <button type="button" (click)="navigate('proposals')" [class.selected]="screen() === 'proposals'">{{ isJournalist() ? 'Respuestas recibidas' : 'Mis respuestas' }}</button>
+    }
+    <button type="button" (click)="navigate('profile')" [class.selected]="screen() === 'profile'">Mi perfil</button>
+    @if (can('profiles.verify')) { <button type="button" (click)="navigate('members')">Usuarios y verificaciones</button> }
+    @if (can('content.moderate')) { <button type="button" (click)="navigate('moderation')">Revisar publicaciones</button> }
+    @if (can('reports.manage')) { <button type="button" (click)="navigate('reports')">Reportes</button> }
+    @if (can('categories.manage')) { <button type="button" (click)="navigate('categories')">Categorías</button> }
+    @if (can('users.manage')) { <button type="button" (click)="navigate('roles')">Roles y permisos</button> }
+    @if (can('audit.read')) { <button type="button" (click)="navigate('audit')">Registro de actividad</button> }
+  </nav>
+  <section class="workspace-content" [attr.aria-busy]="busy()">
+    @if (busy()) { <p role="status">Cargando…</p> }
+    @if (error()) { <p class="error-message" role="alert">{{ error() }}</p> }
+    @if (notice()) { <p class="success-message" role="status">{{ notice() }}</p> }
+    @if (!me()) {
+      @if (!busy()) { <button type="button" (click)="reloadMe()">Volver a cargar</button> }
+    } @else {
+      @switch (screen()) {
+        @case ('home') {
+          <h1>Hola, {{ me()!.profile.name }}</h1>
+          <p>Gestiona tu actividad profesional en CRUCE.</p>
+          <div class="button-row">
+            @if (me()!.profile.professionalRole) {
+            @if (can(isJournalist() ? 'requests.create' : 'opportunities.create')) {
+            <button class="primary" type="button" (click)="navigate('publish')">{{ isJournalist() ? 'Publicar solicitud' : 'Publicar oportunidad' }}</button>
+            }
+            <button type="button" (click)="navigate('discover')">{{ isJournalist() ? 'Explorar oportunidades' : 'Explorar solicitudes' }}</button>
+            } @else { <button class="primary" type="button" (click)="navigate('profile')">Completar perfil</button> }
+          </div>
+          <p>Verificación del perfil · {{ label(me()!.profile.verification) }}</p>
+          @if (me()!.profile.verificationNote) { <p>{{ me()!.profile.verificationNote }}</p> }
+        }
+        @case ('profile') {
+          <h1>Mi perfil profesional</h1>
+          <p>Verificación · {{ label(me()!.profile.verification) }}</p>
+          @if (me()!.profile.verificationNote) { <p>{{ me()!.profile.verificationNote }}</p> }
+          <form #profile="ngForm" (ngSubmit)="saveProfile()" class="form-grid">
+            <label>Tipo de perfil *<select name="role" [(ngModel)]="profileForm.role" required [disabled]="!!me()!.profile.professionalRole">
+              <option value="">Seleccionar</option><option value="pr">Profesional PR</option><option value="journalist">Periodista</option>
+            </select></label>
+            <label>Nombre y apellidos *<input name="name" [(ngModel)]="profileForm.name" required maxlength="160"></label>
+            <label>{{ profileForm.role === 'journalist' ? 'Medio o condición independiente' : 'Organización o condición independiente' }} *<input name="organization" [(ngModel)]="profileForm.organization" required maxlength="200"></label>
+            <label>Cargo o función<input name="jobTitle" [(ngModel)]="profileForm.jobTitle" maxlength="160"></label>
+            <label>Sección y especialidades<input name="specialties" [(ngModel)]="profileForm.specialties" maxlength="500"></label>
+            <label>Ciudad y ámbito de cobertura<input name="location" [(ngModel)]="profileForm.location" maxlength="200"></label>
+            <label>Web o portafolio profesional<input type="url" name="professionalUrl" [(ngModel)]="profileForm.professionalUrl"></label>
+            <label>Enlace de evidencia para revisión<input type="url" name="evidenceUrl" [(ngModel)]="profileForm.evidenceUrl"></label>
+            <label class="full">Contacto privado<input name="contact" [(ngModel)]="profileForm.contact" maxlength="300"><small>Para compartirlo, inclúyelo expresamente en una publicación o propuesta.</small></label>
+            <div class="full"><button class="primary" [disabled]="profile.invalid || busy()">Guardar perfil</button></div>
+          </form>
+          <details><summary>Identidad de mi cuenta</summary><p>{{ me()!.profile.issuer }}</p><p>{{ me()!.profile.subject }}</p></details>
+        }
+        @case ('discover') {
+          <h1>{{ isJournalist() ? 'Explorar oportunidades' : 'Solicitudes de periodistas' }}</h1>
+          <form (ngSubmit)="page.set(1); loadPosts()" class="form-grid filters">
+            <label>Palabras clave<input name="q" [(ngModel)]="filters.q"></label>
+            <label>Categoría<select name="category" [(ngModel)]="filters.category"><option value="">Todas</option>@for (c of categories(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }</select></label>
+            <label>Tipo<select name="type" [(ngModel)]="filters.type"><option value="">Todos</option>@for (type of (isJournalist() ? opportunityTypes : requestTypes); track type) { <option>{{ type }}</option> }</select></label>
+            <label>Ubicación<input name="location" [(ngModel)]="filters.location"></label>
+            <label>Etiqueta<input name="tag" [(ngModel)]="filters.tag"></label>
+            <label>Sección<input name="section" [(ngModel)]="filters.section"></label>
+            <label>Vigente al<input name="date" type="date" [(ngModel)]="filters.date"></label>
+            <div class="full"><button class="primary" [disabled]="busy()">Buscar</button></div>
+          </form>
+        }
+        @case ('own') {
+          <h1>{{ isJournalist() ? 'Mis solicitudes' : 'Mis publicaciones' }}</h1>
+          <form (ngSubmit)="page.set(1); loadPosts()" class="inline-form">
+            <label>Estado<select name="status" [(ngModel)]="filters.status"><option value="">Todos</option>@for (status of ['draft','pending','active','expired','closed','resolved','rejected','withdrawn']; track status) { <option [value]="status">{{ label(status) }}</option> }</select></label>
+            <button [disabled]="busy()">Filtrar</button>
+          </form>
+        }
+        @case ('publish') {
+          <h1>{{ isJournalist() ? 'Publicar solicitud' : 'Publicar oportunidad' }}</h1>
+          @if (preview()) {
+            <h2>{{ postForm.title }}</h2>
+            <p>{{ postForm.type }} · {{ postForm.deadline | date:'medium' }}</p>
+            <p>{{ postForm.summary }}</p><p class="preserve">{{ postForm.description }}</p>
+            <p>{{ postForm.offer }}</p><p>{{ postForm.speaker }}</p><p>{{ postForm.section }} · {{ postForm.location }}</p>
+            <p>{{ postForm.modality }} {{ postForm.eventAt | date:'medium' }}</p><p>{{ postForm.tags }}</p>
+            @if (postForm.contact) { <p>Contacto autorizado · {{ postForm.contact }}</p> }
+            @if (postForm.supportUrl) { <p>{{ postForm.supportUrl }}</p> }
+            <div class="button-row"><button type="button" (click)="preview.set(false)">Volver a editar</button><button type="button" class="primary" [disabled]="busy()" (click)="saveDraft()">Guardar borrador</button></div>
+          } @else {
+            <form #publication="ngForm" (ngSubmit)="preview.set(true)" class="form-grid">
+              <label class="full">Título *<input name="title" [(ngModel)]="postForm.title" required maxlength="200"></label>
+              <label>Tipo *<select name="type" [(ngModel)]="postForm.type" required><option value="">Seleccionar</option>@for (type of (postForm.kind === 'request' ? requestTypes : opportunityTypes); track type) { <option>{{ type }}</option> }</select></label>
+              <label>Categoría o subcategoría *<select name="categoryId" [(ngModel)]="postForm.categoryId" required><option value="">Seleccionar</option>@for (c of categories(); track c.id) { @if (c.active) { <option [value]="c.id">{{ c.name }}</option> } }</select></label>
+              @if (postForm.kind === 'opportunity') { <label class="full">Resumen *<textarea name="summary" [(ngModel)]="postForm.summary" required maxlength="500"></textarea></label> }
+              <label class="full">{{ postForm.kind === 'request' ? 'Contexto y necesidad' : 'Descripción' }} *<textarea name="description" [(ngModel)]="postForm.description" required maxlength="10000"></textarea></label>
+              <label class="full">{{ postForm.kind === 'request' ? 'Perfil de fuente o información deseada' : 'Qué se ofrece' }} *<textarea name="offer" [(ngModel)]="postForm.offer" required maxlength="2000"></textarea></label>
+              <label>Fecha límite *<input type="datetime-local" name="deadline" [(ngModel)]="postForm.deadline" required></label>
+              <label>Ubicación o ámbito<input name="location" [(ngModel)]="postForm.location" maxlength="200"></label>
+              @if (postForm.kind === 'opportunity') {
+                <label>Nombre y cargo del vocero<input name="speaker" [(ngModel)]="postForm.speaker" maxlength="300"></label>
+                <label>Fecha y hora del evento<input type="datetime-local" name="eventAt" [(ngModel)]="postForm.eventAt"></label>
+                <label>Modalidad<input name="modality" [(ngModel)]="postForm.modality" maxlength="100"></label>
+              }
+              <label>Sección o tipo de contenido<input name="section" [(ngModel)]="postForm.section" maxlength="200"></label>
+              <label>Etiquetas<input name="tags" [(ngModel)]="postForm.tags" maxlength="500"></label>
+              <label>Contacto autorizado<input name="contact" [(ngModel)]="postForm.contact" maxlength="300"></label>
+              <label class="full">Enlace de apoyo<input type="url" name="supportUrl" [(ngModel)]="postForm.supportUrl"></label>
+              <div class="full"><button class="primary" [disabled]="publication.invalid || busy()">Previsualizar</button></div>
+            </form>
+          }
+        }
+        @case ('detail') {
+          @if (detail(); as d) {
+            <span class="status">{{ label(d.status) }}</span><h1>{{ d.publication.title }}</h1>
+            <p>{{ d.publication.type }} · {{ d.author.organization }} · {{ label(d.author.verification) }}</p>
+            <button type="button" class="text-button" (click)="viewProfile(d.author.id)">{{ d.author.name }}</button>
+            <p>Vigencia hasta {{ d.publication.deadline | date:'medium' }}</p>
+            <p>{{ d.publication.summary }}</p><p class="preserve">{{ d.publication.description }}</p>
+            <h2>{{ d.publication.kind === 'request' ? 'Fuente requerida' : 'Qué se ofrece' }}</h2>
+            <p class="preserve">{{ d.publication.offer }}</p>
+            <p>{{ d.publication.speaker }}</p><p>{{ d.publication.section }} · {{ d.publication.location }}</p>
+            <p>{{ d.publication.modality }} {{ d.publication.eventAt | date:'medium' }}</p><p>{{ d.publication.tags }}</p>
+            @if (d.publication.contact) { <h2>Contacto autorizado</h2><p>{{ d.publication.contact }}</p> }
+            @if (d.publication.supportUrl) { <a [href]="d.publication.supportUrl" target="_blank" rel="noopener noreferrer">Material de apoyo</a> }
+            @if (d.publication.moderationNote && (ownPost() || can('content.moderate'))) { <p class="feedback">{{ d.publication.moderationNote }}</p> }
+            @for (file of d.attachments; track file.id) { <button type="button" (click)="download(file.id)">{{ file.name }}</button> }
+            @if (ownPost()) {
+              <div class="button-row">
+                @if (editable(d.publication)) { <button type="button" (click)="editPost()">Editar borrador</button> }
+                @if (d.publication.status === 'draft') { <button class="primary" type="button" [disabled]="busy()" (click)="submitPost()">Enviar a revisión</button> }
+                @if (d.status === 'active' || d.publication.status === 'pending') { <button type="button" (click)="confirmClose.set(true)">Cerrar publicación</button> }
+              </div>
+              @if (storageReady() && d.publication.status === 'draft') { <label>Adjuntar imagen o PDF de hasta 10 MB<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" (change)="upload($event, d.publication.id, null)" [disabled]="busy()"></label> }
+              @if (confirmClose()) {
+                <div class="confirmation"><p>¿Confirmas el cierre? Dejará de recibir propuestas.</p><div class="button-row">
+                  <button type="button" [disabled]="busy()" (click)="closePost('closed')">Confirmar cierre</button>
+                  @if (d.publication.kind === 'request') { <button type="button" [disabled]="busy()" (click)="closePost('resolved')">Marcar resuelta</button> }
+                  <button type="button" (click)="confirmClose.set(false)">Cancelar</button>
+                </div></div>
+              }
+            } @else if (d.status === 'active') {
+              <div class="button-row">
+                @if (d.publication.kind === 'request' && can('requests.respond')) { <button class="primary" type="button" (click)="startProposal()">Enviar propuesta</button> }
+                <button type="button" (click)="showReport.set(true)">Reportar contenido o conducta</button>
+              </div>
+            }
+            @if (showReport()) { <form #reportForm="ngForm" (ngSubmit)="report()"><label>Motivo del reporte<textarea name="reason" [(ngModel)]="reportReason" required maxlength="2000"></textarea></label><button [disabled]="reportForm.invalid || busy()">Enviar reporte</button></form> }
+            @if (can('content.moderate') && ['pending','active','closed','resolved'].includes(d.publication.status)) {
+              <h2>Revisión administrativa</h2>
+              <form #review="ngForm" (ngSubmit)="reviewPost('active')">
+                <label>Motivo de la decisión *<textarea name="note" [(ngModel)]="reviewNote" required maxlength="2000"></textarea></label>
+                <div class="button-row">
+                  @if (d.publication.status === 'pending') {
+                    <button class="primary" [disabled]="review.invalid || busy()">Aprobar publicación</button>
+                    <button type="button" [disabled]="review.invalid || busy()" (click)="reviewPost('rejected')">Rechazar</button>
+                  }
+                  <button type="button" [disabled]="review.invalid || busy()" (click)="reviewPost('withdrawn')">Retirar contenido</button>
+                </div>
+              </form>
+            }
+          }
+        }
+        @case ('proposal') {
+          <h1>Enviar propuesta</h1><p>{{ detail()?.publication?.title }}</p>
+          <form #proposal="ngForm" (ngSubmit)="sendProposal()" class="form-grid">
+            <label class="full">Fuente o información ofrecida *<textarea name="offer" [(ngModel)]="proposalForm.offer" required maxlength="2000"></textarea></label>
+            <label class="full">Por qué responde a la necesidad *<textarea name="justification" [(ngModel)]="proposalForm.justification" required maxlength="4000"></textarea></label>
+            <label>Disponibilidad<input name="availability" [(ngModel)]="proposalForm.availability" maxlength="500"></label>
+            <label>Contacto autorizado<input name="contact" [(ngModel)]="proposalForm.contact" maxlength="300"></label>
+            <label class="full">Enlace de apoyo<input type="url" name="supportUrl" [(ngModel)]="proposalForm.supportUrl"></label>
+            <div class="full"><button class="primary" [disabled]="proposal.invalid || busy()">Enviar propuesta</button></div>
+          </form>
+        }
+        @case ('proposals') {
+          <h1>{{ isJournalist() ? 'Respuestas recibidas' : 'Mis respuestas' }}</h1>
+          @for (item of proposals(); track item.proposal.id) {
+            <article class="content-row">
+              <h2>{{ item.title }}</h2><p>{{ label(item.status) }} · {{ item.proposal.createdAt | date:'medium' }}</p>
+              <h3>{{ item.proposal.offer }}</h3><p class="preserve">{{ item.proposal.justification }}</p>
+              <p>{{ item.proposal.availability }}</p>
+              @if (item.proposal.contact) { <p>Contacto autorizado · {{ item.proposal.contact }}</p> }
+              @if (item.proposal.supportUrl) { <a [href]="item.proposal.supportUrl" rel="noopener noreferrer" target="_blank">Material de apoyo</a> }
+              <div class="button-row">
+                <button type="button" (click)="viewProfile(item.authorId)">{{ item.author }}</button>
+                <button type="button" (click)="loadFiles(item.proposal.id)">Ver adjuntos</button>
+              </div>
+              @if (storageReady() && !isJournalist() && item.status === 'active') { <label>Adjuntar imagen o PDF<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" (change)="upload($event, null, item.proposal.id)" [disabled]="busy()"></label> }
+            </article>
+          } @empty { <p>Todavía no hay propuestas para mostrar.</p> }
+          @for (file of files(); track file.id) { <button type="button" (click)="download(file.id)">{{ file.name }}</button> }
+        }
+        @case ('public-profile') {
+          @if (publicProfile(); as p) {
+            <h1>{{ p.name }}</h1><p>{{ p.organization }} · {{ p.jobTitle }}</p>
+            <p>{{ label(p.verification || '') }} · {{ p.location }}</p><p>{{ p.specialties }}</p>
+            @if (p.professionalUrl) { <a [href]="p.professionalUrl" target="_blank" rel="noopener noreferrer">Portafolio profesional</a> }
+          }
+        }
+        @case ('members') {
+          <h1>Usuarios y verificaciones</h1>
+          @for (member of members(); track member.id) {
+            <article class="content-row"><h2>{{ member.name || 'Perfil por completar' }}</h2>
+              <p>{{ member.organization }} · {{ label(member.professionalRole) }} · {{ label(member.verification) }}</p>
+              @if (member.suspended) { <p>Cuenta suspendida</p> }
+              <button type="button" (click)="reviewMember(member)">Revisar perfil y acceso</button>
+            </article>
+          }
+          @if (selectedMember(); as member) {
+            <h2>Revisar a {{ member.name }}</h2>
+            @if (member.evidenceUrl) { <a [href]="member.evidenceUrl" target="_blank" rel="noopener noreferrer">Consultar evidencia profesional</a> }
+            <form #verification="ngForm" (ngSubmit)="verifyMember()">
+              <label>Estado<select name="verification" [(ngModel)]="reviewStatus">@for (s of ['pending','verified','additional-info','not-approved']; track s) { <option [value]="s">{{ label(s) }}</option> }</select></label>
+              <label>Observación *<textarea name="note" [(ngModel)]="reviewNote" required maxlength="2000"></textarea></label>
+              <button [disabled]="verification.invalid || busy()">Guardar revisión</button>
+            </form>
+            @if (can('users.manage') && member.id !== me()!.profile.id) {
+              <h3>Acceso y roles</h3>
+              <label class="check"><input type="checkbox" [(ngModel)]="memberSuspended">Suspender cuenta</label>
+              @for (role of roles().roles; track role.code) {
+                <label class="check"><input type="checkbox" [checked]="memberRoles.includes(role.code)" (change)="toggle(memberRoles, role.code, $event)">{{ role.name }}</label>
+              }
+              <button type="button" (click)="saveMemberAccess()" [disabled]="busy()">Guardar acceso</button>
+            }
+          }
+        }
+        @case ('moderation') { <h1>Revisar publicaciones</h1> }
+        @case ('reports') {
+          <h1>Reportes</h1>
+          @for (report of reports(); track report.id) {
+            <article class="content-row"><p>{{ label(report.status) }}</p><p>{{ report.reason }}</p><p>{{ report.note }}</p>
+              <div class="button-row"><button type="button" (click)="viewPost(report.publicationId)">Ver publicación</button><button type="button" (click)="selectedReport = report; reviewNote = report.note">Atender reporte</button></div>
+            </article>
+          } @empty { <p>No hay reportes recibidos.</p> }
+          @if (selectedReport) {
+            <form #reportReview="ngForm" (ngSubmit)="updateReport('closed')">
+              <label>Respuesta al reporte *<textarea name="note" [(ngModel)]="reviewNote" required maxlength="2000"></textarea></label>
+              <div class="button-row"><button [disabled]="reportReview.invalid || busy()">Cerrar reporte</button><button type="button" [disabled]="reportReview.invalid || busy()" (click)="updateReport('reviewing')">Marcar en revisión</button></div>
+            </form>
+          }
+        }
+        @case ('categories') {
+          <h1>Categorías y subcategorías</h1>
+          @for (category of categories(); track category.id) { <article class="content-row"><h2>{{ category.name }}</h2><p>{{ category.active ? 'Activa' : 'Desactivada' }}{{ category.parentId ? ' · Subcategoría' : '' }}</p><button type="button" (click)="editCategory(category)">Editar</button></article> }
+          <form #categoryFormView="ngForm" (ngSubmit)="saveCategory()" class="form-grid">
+            <label>Nombre *<input name="name" [(ngModel)]="categoryForm.name" required maxlength="100"></label>
+            <label>Categoría superior<select name="parentId" [(ngModel)]="categoryForm.parentId"><option value="">Categoría principal</option>@for (c of categories(); track c.id) { @if (!c.parentId && c.id !== categoryForm.id) { <option [value]="c.id">{{ c.name }}</option> } }</select></label>
+            <label class="check"><input type="checkbox" name="active" [(ngModel)]="categoryForm.active">Activa</label>
+            <div class="full"><button class="primary" [disabled]="categoryFormView.invalid || busy()">Guardar categoría</button></div>
+          </form>
+        }
+        @case ('roles') {
+          <h1>Roles y permisos</h1>
+          @for (role of roles().roles; track role.code) {
+            <article class="content-row"><h2>{{ role.name }}</h2><p>{{ role.permissions.join(' · ') }}</p>
+              @if (!['admin','pr','journalist'].includes(role.code)) { <button type="button" (click)="editRole(role)">Editar</button> }
+            </article>
+          }
+          <h2>Rol adicional</h2>
+          <form #roleView="ngForm" (ngSubmit)="saveRole()" class="form-grid">
+            <label>Código *<input name="code" [(ngModel)]="roleForm.code" required pattern="[a-z][a-z0-9-]*" maxlength="50"></label>
+            <label>Nombre *<input name="name" [(ngModel)]="roleForm.name" required maxlength="120"></label>
+            <fieldset class="full"><legend>Permisos</legend>@for (permission of roles().permissions; track permission) {
+              <label class="check"><input type="checkbox" [checked]="roleForm.permissions.includes(permission)" (change)="toggle(roleForm.permissions, permission, $event)">{{ permission }}</label>
+            }</fieldset>
+            <div class="full"><button class="primary" [disabled]="roleView.invalid || busy()">Guardar rol</button></div>
+          </form>
+        }
+        @case ('audit') {
+          <h1>Registro de actividad</h1>
+          @for (audit of audits(); track audit.id) {
+            <article class="content-row"><h2>{{ audit.action }}</h2><p>{{ audit.createdAt | date:'medium' }}</p><p>{{ audit.note }}</p><small>{{ audit.target }}</small></article>
+          } @empty { <p>Las acciones administrativas aparecerán aquí.</p> }
+        }
+      }
+      @if (['discover','own','moderation'].includes(screen())) {
+        @for (post of posts(); track post.id) {
+          <article class="content-row">
+            <span class="status">{{ label(post.status) }}</span><h2>{{ post.title }}</h2>
+            <p>{{ post.type }} · {{ post.category }} · {{ post.organization }}</p><p>{{ post.summary }}</p>
+            <p>{{ post.location }} · {{ post.deadline | date:'medium' }}</p><button type="button" (click)="viewPost(post.id)">Ver detalle</button>
+          </article>
+        } @empty { <p>{{ screen() === 'own' ? 'Todavía no tienes publicaciones en este estado.' : 'No hay resultados para mostrar.' }}</p> }
+      }
+      @if (['discover','own','proposals','members','moderation','reports','audit'].includes(screen())) {
+        <div class="button-row pagination"><button type="button" (click)="paginate(-1)" [disabled]="page() <= 1 || busy()">Anterior</button>
+          <span>Página {{ page() }} · {{ total() }} resultados</span>
+          <button type="button" (click)="paginate(1)" [disabled]="page() * pageSize() >= total() || busy()">Siguiente</button></div>
+      }
+    }
+  </section>
+</div>

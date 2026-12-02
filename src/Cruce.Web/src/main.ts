@@ -1,6 +1,9 @@
 import { HttpClient, provideHttpClient } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, LOCALE_ID } from '@angular/core';
+import { registerLocaleData } from '@angular/common';
+import spanish from '@angular/common/locales/es';
 import { bootstrapApplication } from '@angular/platform-browser';
+import { Dashboard } from './dashboard';
 
 interface Session {
   user: { name: string | null } | null;
@@ -14,6 +17,7 @@ type AccessState =
 
 @Component({
   selector: 'cruce-login',
+  imports: [Dashboard],
   templateUrl: './login.html',
 })
 class LoginPage {
@@ -44,5 +48,6 @@ class LoginPage {
   }
 }
 
-bootstrapApplication(LoginPage, { providers: [provideHttpClient()] })
+registerLocaleData(spanish);
+bootstrapApplication(LoginPage, { providers: [provideHttpClient(), { provide: LOCALE_ID, useValue: 'es-PE' }] })
   .catch((error: unknown) => console.error(error));

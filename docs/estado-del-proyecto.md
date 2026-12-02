@@ -1,38 +1,73 @@
 # Estado del proyecto
 
-## Implementado
+## Implementado en esta entrega
 
-- Angular 22.3.0 y ASP.NET Core sobre .NET 10.
-- Auth0 Universal Login con OpenID Connect, Authorization Code y PKCE.
-- Cookie segura y HttpOnly, consulta de sesión y cierre con protección CSRF.
-- Mensaje de error de acceso y vista adaptable.
-- Acceso real, recarga y cierre confirmados por el usuario.
+- Angular 22.3, ASP.NET Core/.NET 10 y PostgreSQL mediante EF Core/Npgsql.
+- Auth0 conserva la autenticación; CRUCE vincula cada usuario por emisor y subject.
+- Perfil PR o periodista, edición de datos y verificación profesional manual.
+- Roles y permisos en PostgreSQL, comprobados por operación y autoría en la API.
+- Oportunidades PR y solicitudes de periodistas con borrador, previsualización,
+  revisión previa, rechazo, aprobación, cierre y vencimiento por fecha.
+- Descubrimiento por texto en español, categoría/subcategoría, tipo, ubicación,
+  sección, etiqueta y vigencia; listados paginados.
+- Propuestas de PR a solicitudes activas y bandeja privada de emisor/destinatario.
+- Reportes, revisión de perfiles, suspensión de cuentas, categorías, roles adicionales
+  y registro de las decisiones administrativas.
+- Migración SQL inicial versionada, datos de categorías/permisos y scripts de
+  preparación, PostgreSQL local, migración, administrador y pruebas.
+- Integración R2 preparada: permisos por recurso, URLs temporales y metadatos. Falta
+  configurar y validar el servicio real; la carga está oculta mientras tanto.
 
-## Decisiones actuales
+## Reglas de la versión actual
 
-PostgreSQL es el motor elegido. Cloudflare R2 se usará para imágenes y archivos
-y Postmark para correos. Su implementación está pendiente, al igual que la elección
-del alojamiento de Angular, ASP.NET Core y PostgreSQL.
+**Confirmado por el cliente:** revisar las publicaciones antes de hacerlas visibles.
+Aplica tanto a oportunidades como a solicitudes. No basta con guardar o enviar un
+borrador: un administrador debe aprobarlo.
 
-## Próxima entrega
+**Comportamiento provisional para evaluar:** un perfil completo puede publicar y
+responder mientras espera su verificación profesional. La verificación identifica
+el estado y no bloquea acciones por sí sola. Falta confirmar si se exigirá para
+alguna operación. Una suspensión sí bloquea el acceso a las operaciones de la API.
 
-Vincular Auth0 con un usuario propio mediante issuer y sub. Diseñar los perfiles
-PR y periodista y el estado de verificación. Se ha propuesto guardar roles y permisos
-en PostgreSQL, con autorización por operación y recurso en el servidor.
-Esta estructura todavía debe implementarse.
+El contacto del perfil es privado. Solo se comparte el contacto escrito expresamente
+en una publicación visible para la contraparte, o en una propuesta privada entre sus
+participantes. Los listados no muestran contactos. Falta validar esta política con
+el cliente antes de abrir el servicio a usuarios reales.
 
-Elegir primero una instancia de PostgreSQL para desarrollo y definir las migraciones
-y el vínculo entre usuario, perfil y roles. Aún no existen esquema, migraciones,
-datos iniciales ni scripts de base de datos en el repositorio.
+Cada cuenta elige un perfil profesional una vez; no se permite cambiarlo desde la
+interfaz. Los roles adicionales se asignan aparte. Una propuesta por PR y solicitud,
+sin edición posterior. Un contenido activo no se edita: se cierra y se crea otro;
+un contenido rechazado puede corregirse y volver a enviarse como borrador. Estas
+reglas deben revisarse si se necesita historial, reapertura o varios perfiles.
 
-## Reglas por precisar
+## Validación realizada y límites
 
-- Acciones permitidas antes de la verificación profesional.
-- Visibilidad del contacto y los adjuntos.
-- Moderación previa, posterior o híbrida.
-- Edición, cierre y vencimiento de publicaciones.
-- Destinatarios y frecuencia de los avisos.
+Compilación de ambos proyectos y prueba de integración con PostgreSQL real. Se
+comprueba que pendiente/borrador no sean descubribles, aprobación, búsqueda,
+propiedad, contactos privados, propuestas concurrentes, roles y revocación,
+suspensión, auditoría y protección CSRF. La prueba sustituye Auth0 únicamente en el
+host de pruebas. Se revisaron visualmente el perfil, borrador y moderación en una
+base aislada; no se crearon usuarios de prueba dentro del tenant de Auth0.
 
-Los PDF y documentos Word de la raíz contienen la definición funcional, los temas
-para conversar con clientes y los tiempos orientativos. Revisar las estimaciones
-al precisar las siguientes entregas.
+La transferencia real y CORS de R2 están pendientes por falta de configuración.
+Todavía no se asignó una cuenta real como administrador inicial: se debe designar
+su identidad exacta, siguiendo README. No hay alojamiento contratado ni despliegue.
+
+## Próximas decisiones
+
+1. Confirmar bloqueo por verificación, política de contacto y cambios de perfil.
+2. Validar con clientes formularios, taxonomía, filtros y reglas de propuestas.
+3. Configurar R2 privado y probar carga/descarga, fallos, cuotas, limpieza de cargas
+   incompletas, inspección del contenido y retención antes de habilitarlo al público.
+4. Elegir alojamiento, base gestionada, respaldos/restauración, secretos, dominio,
+   HTTPS, claves persistentes de cookies y observación de errores.
+5. Definir límites de uso y protección contra abuso; realizar pruebas de carga y
+   revisión de seguridad antes de producción. La limitación por frecuencia no está
+   implementada aún.
+6. Evaluar búsqueda por similitud/recomendaciones a partir de datos reales. El MVP
+   usa PostgreSQL único; no hay motor semántico ni base distribuida.
+7. Correos y avisos permanecen fuera del alcance actual. Cuando se retomen, definir
+   eventos, preferencias y procesamiento diferido con reintentos.
+
+Los documentos originales de la raíz son referencia de alcance y estimaciones;
+no implican que todos los RF originales estén completos en esta entrega.

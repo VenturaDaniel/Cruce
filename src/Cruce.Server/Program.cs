@@ -4,6 +4,10 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Cruce.Server.Data;
+using Cruce.Server.Features;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 var auth0 = builder.Configuration.GetSection("Auth0");
@@ -13,6 +17,13 @@ var clientSecret = auth0["ClientSecret"] ?? string.Empty;
 var auth0Configured = !string.IsNullOrWhiteSpace(domain)
     && !string.IsNullOrWhiteSpace(clientId)
     && !string.IsNullOrWhiteSpace(clientSecret);
+var databaseConfigured = !string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Cruce"));
+builder.Services.AddDbContext<CruceDb>(options => options.UseNpgsql(
+    builder.Configuration.GetConnectionString("Cruce") ?? "Host=localhost;Database=cruce_unconfigured"));
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<Access>();
+builder.Services.AddSingleton<ObjectStorage>();
+builder.Services.AddAuthentication();
 
 if (auth0Configured)
 {
@@ -50,7 +61,7 @@ if (auth0Configured)
         options.Cookie.SameSite = SameSiteMode.Lax;
     });
 }
-else if (!builder.Environment.IsDevelopment())
+else if (!builder.Environment.IsDevelopment() && !args.Contains("--migrate") && !args.Contains("--schema-script"))
 {
     throw new InvalidOperationException("Configura Auth0:Domain, Auth0:ClientId y Auth0:ClientSecret para activar el acceso.");
 }
@@ -58,6 +69,7 @@ else if (!builder.Environment.IsDevelopment())
 builder.Services.AddAntiforgery(options =>
 {
     options.Cookie.Name = "__Host-cruce-csrf";
+    options.HeaderName = "X-CSRF-TOKEN";
     options.Cookie.Path = "/";
     options.Cookie.HttpOnly = true;
     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
@@ -65,6 +77,20 @@ builder.Services.AddAntiforgery(options =>
 builder.Services.AddProblemDetails();
 
 var app = builder.Build();
+if (args.Contains("--schema-script"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    Console.Write(scope.ServiceProvider.GetRequiredService<CruceDb>().Database.GenerateCreateScript());
+    return;
+}
+if (args.Contains("--migrate"))
+{
+    if (!databaseConfigured) throw new InvalidOperationException("Configura ConnectionStrings:Cruce.");
+    await using var scope = app.Services.CreateAsyncScope();
+    await DatabaseMigration.ApplyAsync(scope.ServiceProvider.GetRequiredService<CruceDb>());
+    Console.WriteLine("Migraciones aplicadas.");
+    return;
+}
 
 if (!app.Environment.IsDevelopment())
 {
@@ -82,6 +108,7 @@ if (auth0Configured)
 
 app.MapGet("/api/session", (HttpContext context, IAntiforgery antiforgery) =>
 {
+    context.Response.Headers.CacheControl = "no-store";
     if (context.User.Identity?.IsAuthenticated != true)
     {
         context.Response.Headers.CacheControl = "no-store";
@@ -129,7 +156,38 @@ app.MapPost("/auth/logout", async (HttpContext context, IAntiforgery antiforgery
     return Results.Empty;
 });
 
+var api = app.MapGroup("/api");
+api.AddEndpointFilter(async (context, next) =>
+{
+    var http = context.HttpContext;
+    http.Response.Headers.CacheControl = "no-store";
+    if (http.User.Identity?.IsAuthenticated != true) return Results.Problem("Inicia sesión para continuar.", statusCode: 401);
+    if (!databaseConfigured) return Results.Problem("Configura PostgreSQL para usar los perfiles y publicaciones.", statusCode: 503);
+    if (http.Request.Method is not ("GET" or "HEAD") &&
+        !await http.RequestServices.GetRequiredService<IAntiforgery>().IsRequestValidAsync(http))
+        return Results.Problem("La sesión de formulario caducó. Recarga la página.", statusCode: 400);
+    try
+    {
+        await http.RequestServices.GetRequiredService<Access>().MemberAsync();
+        return await next(context);
+    }
+    catch (ApiError e) { return Results.Problem(e.Message, statusCode: e.Status); }
+    catch (DbUpdateConcurrencyException) { return Results.Problem("El contenido cambió. Recarga para continuar.", statusCode: 409); }
+    catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: "23505" })
+    { return Results.Problem("Ya existe un registro con esos datos.", statusCode: 409); }
+    catch (PostgresException e) when (e.SqlState == "23505")
+    { return Results.Problem("La operación ya se completó. Recarga para continuar.", statusCode: 409); }
+    catch (NpgsqlException)
+    { return Results.Problem("No se pudo conectar con los datos de CRUCE. Comprueba PostgreSQL y sus migraciones.", statusCode: 503); }
+});
+Profiles.Map(api);
+Publications.Map(api);
+Administration.Map(api);
+Files.Map(api);
+
 app.Run();
 
 internal sealed record SessionResponse(SessionUser? User, string? LogoutToken, bool Auth0Configured);
 internal sealed record SessionUser(string? Name);
+
+public partial class Program { }

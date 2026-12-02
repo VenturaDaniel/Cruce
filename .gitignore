@@ -10,3 +10,5 @@ secrets.json
 *.pfx
 *.p12
 .vs/
+.build-check/
+.tools/

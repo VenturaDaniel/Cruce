@@ -2,8 +2,8 @@
   <a class="wordmark" href="/" aria-label="CRUCE inicio">CRUCE</a>
 </header>
 
-<main>
-  <section class="access-panel" aria-labelledby="access-heading">
+<main [class.signed-in]="access().status === 'signed-in'">
+  <section class="access-panel" [attr.aria-labelledby]="access().status === 'signed-in' ? null : 'access-heading'">
     @let state = access();
     @switch (state.status) {
       @case ('checking') {
@@ -11,14 +11,11 @@
         <p role="status">Comprobando tu sesión…</p>
       }
       @case ('signed-in') {
-        <h1 id="access-heading">Sesión iniciada</h1>
-        @if (state.name) {
-          <p>Has ingresado como {{ state.name }}.</p>
-        }
         <form action="/auth/logout" method="post">
           <input type="hidden" name="__RequestVerificationToken" [value]="state.logoutToken">
           <button type="submit" class="action action-secondary">Cerrar sesión</button>
         </form>
+        <cruce-dashboard [token]="state.logoutToken" />
       }
       @case ('error') {
         <h1 id="access-heading">Accede a CRUCE</h1>
