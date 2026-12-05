@@ -1,6 +1,6 @@
 <div class="workspace">
   <nav class="side-nav" aria-label="Panel profesional">
-    <p class="panel-label">{{ label(me()?.profile?.professionalRole || '') || 'Mi cuenta' }}</p>
+    <p class="panel-label">{{ hasAdministration() ? 'Administración' : label(me()?.profile?.professionalRole || '') || 'Mi cuenta' }}</p>
     <button type="button" (click)="navigate('home')" [class.selected]="screen() === 'home'">Inicio</button>
     @if (me()?.profile?.professionalRole) {
       <button type="button" (click)="navigate('discover')" [class.selected]="screen() === 'discover'">{{ isJournalist() ? 'Explorar oportunidades' : 'Solicitudes de periodistas' }}</button>
@@ -10,7 +10,7 @@
       <button type="button" (click)="navigate('own')" [class.selected]="screen() === 'own'">{{ isJournalist() ? 'Mis solicitudes' : 'Mis publicaciones' }}</button>
       <button type="button" (click)="navigate('proposals')" [class.selected]="screen() === 'proposals'">{{ isJournalist() ? 'Respuestas recibidas' : 'Mis respuestas' }}</button>
     }
-    <button type="button" (click)="navigate('profile')" [class.selected]="screen() === 'profile'">Mi perfil</button>
+    <button type="button" (click)="navigate('profile')" [class.selected]="screen() === 'profile'">{{ hasAdministration() && !me()?.profile?.professionalRole ? 'Mi cuenta' : 'Mi perfil' }}</button>
     @if (can('profiles.verify')) { <button type="button" (click)="navigate('members')">Usuarios y verificaciones</button> }
     @if (can('content.moderate')) { <button type="button" (click)="navigate('moderation')">Revisar publicaciones</button> }
     @if (can('reports.manage')) { <button type="button" (click)="navigate('reports')">Reportes</button> }
@@ -28,19 +28,34 @@
       @switch (screen()) {
         @case ('home') {
           <h1>Hola, {{ me()!.profile.name }}</h1>
-          <p>Gestiona tu actividad profesional en CRUCE.</p>
+          <p>{{ hasAdministration() ? 'Gestiona CRUCE desde las opciones de administración.' : 'Gestiona tu actividad profesional en CRUCE.' }}</p>
+          @if (hasAdministration()) {
+            <div class="button-row">
+              @if (can('content.moderate')) { <button class="primary" type="button" (click)="navigate('moderation')">Revisar publicaciones</button> }
+              @if (can('profiles.verify')) { <button type="button" (click)="navigate('members')">Usuarios y verificaciones</button> }
+            </div>
+          }
           <div class="button-row">
             @if (me()!.profile.professionalRole) {
             @if (can(isJournalist() ? 'requests.create' : 'opportunities.create')) {
             <button class="primary" type="button" (click)="navigate('publish')">{{ isJournalist() ? 'Publicar solicitud' : 'Publicar oportunidad' }}</button>
             }
             <button type="button" (click)="navigate('discover')">{{ isJournalist() ? 'Explorar oportunidades' : 'Explorar solicitudes' }}</button>
-            } @else { <button class="primary" type="button" (click)="navigate('profile')">Completar perfil</button> }
+            } @else if (!hasAdministration()) { <button class="primary" type="button" (click)="navigate('profile')">Completar perfil</button> }
           </div>
+          @if (me()!.profile.professionalRole) {
           <p>Verificación del perfil · {{ label(me()!.profile.verification) }}</p>
           @if (me()!.profile.verificationNote) { <p>{{ me()!.profile.verificationNote }}</p> }
+          }
         }
         @case ('profile') {
+          @if (hasAdministration() && !me()!.profile.professionalRole) {
+            <h1>Mi cuenta administrativa</h1>
+            <p>{{ me()!.profile.name }}</p>
+            <p>Puedes administrar CRUCE sin elegir PR o periodista. El perfil profesional es opcional y solo se necesita si también quieres publicar o responder solicitudes.</p>
+            @if (!showProfessionalForm()) { <button type="button" (click)="showProfessionalForm.set(true)">Añadir perfil profesional opcional</button> }
+          }
+          @if (me()!.profile.professionalRole || !hasAdministration() || showProfessionalForm()) {
           <h1>Mi perfil profesional</h1>
           <p>Verificación · {{ label(me()!.profile.verification) }}</p>
           @if (me()!.profile.verificationNote) { <p>{{ me()!.profile.verificationNote }}</p> }
@@ -58,6 +73,7 @@
             <label class="full">Contacto privado<input name="contact" [(ngModel)]="profileForm.contact" maxlength="300"><small>Para compartirlo, inclúyelo expresamente en una publicación o propuesta.</small></label>
             <div class="full"><button class="primary" [disabled]="profile.invalid || busy()">Guardar perfil</button></div>
           </form>
+          }
           <details><summary>Identidad de mi cuenta</summary><p>{{ me()!.profile.issuer }}</p><p>{{ me()!.profile.subject }}</p></details>
         }
         @case ('discover') {

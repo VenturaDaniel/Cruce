@@ -59,6 +59,7 @@ export class Dashboard implements OnInit {
   protected readonly preview = signal(false);
   protected readonly confirmClose = signal(false);
   protected readonly showReport = signal(false);
+  protected readonly showProfessionalForm = signal(false);
   protected readonly selectedMember = signal<MemberRow | null>(null);
   protected profileForm = this.emptyProfile();
   protected postForm = this.emptyPost();
@@ -94,6 +95,10 @@ export class Dashboard implements OnInit {
     });
   }
   protected can(permission: string): boolean { return this.me()?.permissions.includes(permission) ?? false; }
+  protected hasAdministration(): boolean {
+    return ['profiles.verify', 'content.moderate', 'reports.manage', 'categories.manage', 'users.manage', 'audit.read']
+      .some(permission => this.can(permission));
+  }
   protected label(value: string): string { return this.labels[value] || value; }
   protected isJournalist(): boolean { return this.me()?.profile.professionalRole === 'journalist'; }
   protected editable(post: Post): boolean { return post.status === 'draft' || post.status === 'rejected'; }
@@ -102,7 +107,7 @@ export class Dashboard implements OnInit {
     this.run(this.http.get<Me>('/api/me'), me => {
       this.me.set(me);
       this.profileForm = { ...me.profile, role: me.profile.professionalRole };
-      if (!me.profile.professionalRole) this.screen.set('profile');
+      if (!me.profile.professionalRole && !this.hasAdministration()) this.screen.set('profile');
       this.http.get<Category[]>('/api/categories').subscribe(c => this.categories.set(c));
       this.http.get<{ configured: boolean }>('/api/files/status').subscribe(s => this.storageReady.set(s.configured));
     });

@@ -23,6 +23,11 @@ migración; no basta con inventar un nombre en la interfaz. El panel de usuarios
 consulta con profiles.verify; para gestionar acceso desde ese panel también se
 requiere users.manage. Los permisos se resuelven en servidor en cada petición.
 
+Las cuentas con permisos administrativos entran al inicio de administración sin
+elegir PR o periodista. En Mi cuenta pueden añadir un perfil profesional opcional
+para participar también en publicaciones o propuestas. La verificación profesional
+solo se muestra cuando existe ese perfil y no condiciona el acceso administrativo.
+
 ## Recorrido de revisión
 
 1. Entra con una cuenta PR y completa nombre, organización y tipo de perfil.

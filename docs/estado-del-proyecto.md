@@ -50,8 +50,11 @@ host de pruebas. Se revisaron visualmente el perfil, borrador y moderación en u
 base aislada; no se crearon usuarios de prueba dentro del tenant de Auth0.
 
 La transferencia real y CORS de R2 están pendientes por falta de configuración.
-Todavía no se asignó una cuenta real como administrador inicial: se debe designar
-su identidad exacta, siguiendo README. No hay alojamiento contratado ni despliegue.
+Se configuró y confirmó el acceso de la cuenta administradora inicial en el equipo
+de desarrollo. En otros equipos se debe configurar su identidad exacta siguiendo
+README. El administrador entra al panel sin completar un perfil PR o periodista;
+ese perfil es opcional para participar también como profesional.
+No hay alojamiento contratado ni despliegue.
 
 ## Próximas decisiones
 
