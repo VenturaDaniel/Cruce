@@ -14,7 +14,7 @@ el acceso y CRUCE mantiene permisos, privacidad y revisión previa de publicacio
 4. Copia el enlace impreso. El registro local `.tools/tunnel/current.json` también
    contiene las direcciones de esta ejecución y sus procesos; no se guarda en Git.
 5. En Auth0, abre **Applications → Applications → aplicación Regular Web de CRUCE →
-   Settings**. Comprueba el Client ID indicado en README.
+   URLs**. Comprueba el Client ID indicado en README.
 6. En **Allowed Callback URLs**, agrega `https://HOST_GENERADO.trycloudflare.com/callback`.
    Conserva `https://localhost:7240/callback`.
 7. En **Allowed Logout URLs**, agrega `https://HOST_GENERADO.trycloudflare.com/`.
@@ -33,6 +33,11 @@ La portada es pública; las operaciones de la API siguen requiriendo sesión.
 - Repite con otra cuenta en otro navegador; las sesiones deben ser independientes.
 - Cierra sesión y comprueba que el navegador vuelva al enlace público.
 - Comprueba que el acceso local siga funcionando en https://localhost:7240/.
+
+Validación realizada el 6 de diciembre de 2026: portada y comprobación de servicio
+accesibles por HTTPS público, API protegida sin sesión, entrada real del administrador
+mediante Auth0 con sus permisos y salida de vuelta a la portada pública. Se conservaron
+las direcciones de localhost. La URL concreta depende de cada ejecución del túnel.
 
 ## Duración y límites
 

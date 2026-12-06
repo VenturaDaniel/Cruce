@@ -35,6 +35,8 @@
 - Script Share.ps1 para generar un enlace HTTPS temporal con Cloudflare Tunnel,
   manteniendo Auth0 y la base local. Requiere agregar la URL de cada ejecución a
   las direcciones permitidas de Auth0; ver docs/compartir-demo.md.
+- Acceso público temporal comprobado con Auth0: inicio real del administrador,
+  conservación de permisos, cierre de sesión y rechazo de la API sin sesión.
 
 ## Reglas de la versión actual
 
