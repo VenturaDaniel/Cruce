@@ -32,6 +32,9 @@
   estados vacíos y reintentos, y catálogos actualizados al publicar.
 - Preparación y respaldo local de la demo, comprobación /health/ready y guion de
   presentación. El respaldo fue restaurado y verificado en una base temporal.
+- Script Share.ps1 para generar un enlace HTTPS temporal con Cloudflare Tunnel,
+  manteniendo Auth0 y la base local. Requiere agregar la URL de cada ejecución a
+  las direcciones permitidas de Auth0; ver docs/compartir-demo.md.
 
 ## Reglas de la versión actual
 

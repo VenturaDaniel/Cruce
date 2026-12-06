@@ -8,8 +8,21 @@ using Cruce.Server.Data;
 using Cruce.Server.Features;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
+// Solo el conector local puede comunicar el HTTPS original. El Host se
+// conserva y sigue limitado mediante AllowedHosts; no se acepta X-Forwarded-Host.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    if (!builder.Configuration.GetValue<bool>("LocalProxy:Enabled")) return;
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+    options.KnownProxies.Add(System.Net.IPAddress.Loopback);
+    options.KnownProxies.Add(System.Net.IPAddress.IPv6Loopback);
+});
 var auth0 = builder.Configuration.GetSection("Auth0");
 var domain = auth0["Domain"] ?? string.Empty;
 var clientId = auth0["ClientId"] ?? string.Empty;
@@ -77,6 +90,7 @@ builder.Services.AddAntiforgery(options =>
 builder.Services.AddProblemDetails();
 
 var app = builder.Build();
+var localProxyEnabled = app.Configuration.GetValue<bool>("LocalProxy:Enabled");
 if (args.Contains("--seed-demo") || args.Contains("--seed-demo-proposals"))
 {
     if (!app.Environment.IsDevelopment()) throw new InvalidOperationException("La demostración solo se permite en Development.");
@@ -102,7 +116,8 @@ if (args.Contains("--migrate"))
     return;
 }
 
-if (!app.Environment.IsDevelopment())
+if (localProxyEnabled) app.UseForwardedHeaders();
+if (!app.Environment.IsDevelopment() || localProxyEnabled)
 {
     app.UseExceptionHandler();
     app.UseHsts();

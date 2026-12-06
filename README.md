@@ -24,6 +24,20 @@ Abre [CRUCE local](https://localhost:7240/). Mantén abierta la terminal; Ctrl+C
 el servidor. Start compila Angular; `-SkipBuild` permite reutilizar la compilación.
 Las rutas de los scripts no dependen de la carpeta desde la que se ejecutan.
 
+## Compartir una demostración por enlace
+
+Con PostgreSQL encendido, detén la terminal del servidor local y ejecuta:
+
+```powershell
+pwsh -File ./scripts/Share.ps1
+```
+
+Genera una URL HTTPS temporal de Cloudflare Tunnel y arranca CRUCE. Si ya compilaste,
+puedes usar `-SkipBuild`. Agrega las direcciones que imprime en **Allowed Callback
+URLs** y **Allowed Logout URLs** de la aplicación Auth0, conservando localhost.
+Cada persona entra con su propia cuenta y sus permisos habituales. Consulta
+[cómo compartir y comprobar el acceso](docs/compartir-demo.md).
+
 Database crea únicamente el contenedor `cruce-postgres`, con PostgreSQL 18, puerto
 local 15432 y volumen `cruce-postgres-data`. Genera una contraseña y guarda la
 conexión fuera del repositorio. No modifica otras instalaciones de PostgreSQL.
