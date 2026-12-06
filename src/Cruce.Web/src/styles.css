@@ -164,3 +164,12 @@
   }
   @media (prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none!important; animation:none!important; scroll-behavior:auto!important; } }
 }
+@layer components {
+  .workspace-content { position:relative; }
+  .workspace .refresh-button { float:right; margin:0 0 .6rem 1rem; font-size:.72rem; min-height:34px; }
+  .workspace .back-link { border:0; padding:.35rem 0; color:var(--accent-ink); background:transparent; margin-bottom:1rem; }
+  .workspace-content h1 { clear:both; }
+  .workspace-content:focus { outline:none; }
+  .page-size { display:flex!important; flex-direction:row!important; align-items:center; font-size:.72rem!important; }
+  .workspace .page-size select { width:70px; min-height:36px; padding:.35rem; }
+}

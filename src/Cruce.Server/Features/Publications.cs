@@ -194,7 +194,10 @@ public static class Publications
         var post = await VisibleAsync(id, access, db);
         var author = await db.Members.FindAsync(post.AuthorId);
         var attachments = await db.Attachments.Where(a => a.PublicationId == id).Select(a => new { a.Id, a.Name, a.Size }).ToArrayAsync();
-        return Results.Ok(new { publication = post, status = Validation.Status(post), author = new {
+        var member = await access.MemberAsync();
+        var hasProposed = await db.Proposals.AnyAsync(p => p.PublicationId == id && p.AuthorId == member.Id);
+        var proposalCount = post.AuthorId == member.Id ? await db.Proposals.CountAsync(p => p.PublicationId == id) : (int?)null;
+        return Results.Ok(new { publication = post, status = Validation.Status(post), hasProposed, proposalCount, author = new {
             author!.Id, author.Name, author.Organization, author.Verification }, attachments });
     }
     private static async Task<IResult> Propose(Guid id, ProposalInput input, Access access, CruceDb db)
@@ -228,7 +231,7 @@ public static class Publications
                     join post in db.Publications on proposal.PublicationId equals post.Id
                     join author in db.Members on proposal.AuthorId equals author.Id
                     where proposal.AuthorId == member.Id || post.AuthorId == member.Id
-                    select new { proposal, title = post.Title, status = post.Status, author = author.Name, authorId = author.Id };
+                    select new { proposal, title = post.Title, status = post.Status == "active" && post.Deadline <= DateTimeOffset.UtcNow ? "expired" : post.Status, author = author.Name, authorId = author.Id };
         if (Guid.TryParse(request.Query["publicationId"], out var postId)) query = query.Where(x => x.proposal.PublicationId == postId);
         var page = int.TryParse(request.Query["page"], out var n) ? Math.Clamp(n, 1, 10000) : 1;
         var total = await query.CountAsync();

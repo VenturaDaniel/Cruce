@@ -104,3 +104,4 @@ No elimines el volumen Docker para actualizar el código.
 - [Permisos y recorrido de prueba](docs/funcionalidad-mvp.md).
 - [Problemas frecuentes](docs/desarrollo-local.md).
 - [Cuentas y datos de demostración](docs/demostracion.md).
+- [Guion y preparación de la presentación](docs/guion-demo.md).

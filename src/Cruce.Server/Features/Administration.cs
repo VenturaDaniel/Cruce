@@ -16,19 +16,27 @@ public static class Administration
         admin.MapGet("/members", async (HttpRequest request, Access access, CruceDb db) =>
         {
             await access.RequireAsync("profiles.verify");
+            var query = db.Members.AsNoTracking();
+            var term = Validation.Text(request.Query["q"], "La búsqueda", 160).ToLowerInvariant();
+            if (term.Length > 0) query = query.Where(m => m.Name.ToLower().Contains(term) || m.Organization.ToLower().Contains(term));
+            var role = request.Query["role"].ToString();
+            if (role.Length > 0) query = query.Where(m => m.ProfessionalRole == role || db.MemberRoles.Any(r => r.MemberId == m.Id && r.RoleCode == role));
+            var verification = request.Query["verification"].ToString();
+            if (verification.Length > 0) query = query.Where(m => m.ProfessionalRole != "" && m.Verification == verification);
             var page = Page(request);
-            return Results.Ok(new { items = await db.Members.OrderBy(m => m.Verification != "pending")
-                .ThenByDescending(m => m.CreatedAt).Skip((page - 1) * 20).Take(20)
+            return Results.Ok(new { items = await query.OrderBy(m => m.Verification != "pending")
+                .ThenByDescending(m => m.CreatedAt).ThenBy(m => m.Id).Skip((page - 1) * 20).Take(20)
                 .Select(m => new { m.Id, m.Name, m.ProfessionalRole, m.Organization, m.Verification,
                     m.VerificationNote, m.EvidenceUrl, m.Suspended, m.Subject, m.Issuer,
                     roles = db.MemberRoles.Where(r => r.MemberId == m.Id).Select(r => r.RoleCode).ToArray() }).ToArrayAsync(),
-                total = await db.Members.CountAsync(), page });
+                total = await query.CountAsync(), page });
         });
         admin.MapPost("/members/{id:guid}/verify", async (Guid id, ReviewInput input, Access access, CruceDb db) =>
         {
             var actor = await access.RequireAsync("profiles.verify");
             Validation.Choice(input.Status, "pending", "verified", "additional-info", "not-approved");
             var member = await db.Members.FindAsync(id) ?? throw new ApiError(404, "Usuario no encontrado.");
+            if (member.ProfessionalRole.Length == 0) throw new ApiError(409, "Esta cuenta no tiene un perfil profesional para verificar.");
             member.Verification = input.Status;
             member.VerificationNote = Validation.Text(input.Note, "La observación", 2000, true);
             member.UpdatedAt = DateTimeOffset.UtcNow;
@@ -70,7 +78,14 @@ public static class Administration
             await access.RequireAsync("content.moderate");
             var query = db.Publications.AsNoTracking();
             var status = request.Query["status"].ToString();
-            if (status.Length > 0) query = query.Where(p => p.Status == status);
+            if (status.Length > 0) query = status == "expired" ? query.Where(p => p.Status == "active" && p.Deadline <= DateTimeOffset.UtcNow)
+                : status == "active" ? query.Where(p => p.Status == "active" && p.Deadline > DateTimeOffset.UtcNow)
+                : query.Where(p => p.Status == status);
+            var term = Validation.Text(request.Query["q"], "La búsqueda", 200);
+            if (term.Length > 0) query = query.Where(p => EF.Functions.ToTsVector("spanish", p.Title + " " + p.Description)
+                .Matches(EF.Functions.WebSearchToTsQuery("spanish", term)));
+            var tag = Tags.Normalize(Validation.Text(request.Query["tag"], "La etiqueta", 40));
+            if (tag.Length > 0) query = query.Where(p => db.PublicationTags.Any(pt => pt.PublicationId == p.Id && db.Tags.Any(t => t.Id == pt.TagId && t.Slug == tag)));
             var page = Page(request);
             var pageSize = int.TryParse(request.Query["pageSize"], out var requestedSize) && new[] { 6, 12, 24 }.Contains(requestedSize) ? requestedSize : 20;
             var items = await (from post in query.OrderBy(p => p.Status != "pending").ThenByDescending(p => p.CreatedAt).ThenBy(p => p.Id)
@@ -180,7 +195,9 @@ public static class Administration
         {
             await access.RequireAsync("audit.read");
             var page = Page(request);
-            return Results.Ok(new { items = await db.Audits.OrderByDescending(a => a.CreatedAt)
+            return Results.Ok(new { items = await (from audit in db.Audits.OrderByDescending(a => a.CreatedAt).ThenBy(a => a.Id)
+                join actor in db.Members on audit.ActorId equals actor.Id
+                select new { audit.Id, audit.Action, audit.Target, audit.Note, audit.CreatedAt, actor = actor.Name })
                 .Skip((page - 1) * 20).Take(20).ToArrayAsync(), total = await db.Audits.CountAsync(), page });
         });
     }

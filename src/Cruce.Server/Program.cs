@@ -111,6 +111,21 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.MapGet("/health/ready", async (HttpContext context, CruceDb db) => {
+    context.Response.Headers.CacheControl = "no-store";
+    if (!auth0Configured || !databaseConfigured) return Results.Json(new { ready = false }, statusCode: 503);
+    using var deadline = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+    deadline.CancelAfter(TimeSpan.FromSeconds(5));
+    try
+    {
+        var applied = await db.Database.SqlQueryRaw<string>("SELECT name AS \"Value\" FROM cruce_migrations").ToArrayAsync(deadline.Token);
+        var expected = typeof(DatabaseMigration).Assembly.GetManifestResourceNames().Where(name => name.EndsWith(".sql"));
+        var ready = expected.All(applied.Contains);
+        return Results.Json(new { ready }, statusCode: ready ? 200 : 503);
+    }
+    catch (Exception error) when (error is NpgsqlException or OperationCanceledException)
+    { return Results.Json(new { ready = false }, statusCode: 503); }
+});
 if (auth0Configured)
 {
     app.UseAuthentication();

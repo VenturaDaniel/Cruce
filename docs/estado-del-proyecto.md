@@ -24,6 +24,14 @@
 - Seis cuentas reales de demostración en el tenant de desarrollo: tres PR y tres
   periodistas; seis publicaciones aprobadas y tres postulaciones ficticias.
   Ver docs/demostracion.md para cuentas y herramientas, sin contraseñas en Git.
+- Filtros administrativos por estado/etiqueta y búsqueda de usuarios por nombre,
+  organización, rol y verificación. Auditoría con nombres y acciones legibles.
+- Regreso desde detalles conservando filtros/página; acceso de solicitud a respuestas,
+  aviso de propuesta ya enviada y confirmación al abandonar formularios sin guardar.
+- Control de respuestas tardías al cambiar de pantalla, bloqueo de doble envío,
+  estados vacíos y reintentos, y catálogos actualizados al publicar.
+- Preparación y respaldo local de la demo, comprobación /health/ready y guion de
+  presentación. El respaldo fue restaurado y verificado en una base temporal.
 
 ## Reglas de la versión actual
 

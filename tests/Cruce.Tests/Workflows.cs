@@ -53,12 +53,18 @@ public sealed class WorkflowTests
             await DatabaseMigration.ApplyAsync(scope.ServiceProvider.GetRequiredService<CruceDb>());
             await DatabaseMigration.ApplyAsync(scope.ServiceProvider.GetRequiredService<CruceDb>());
             Assert.Equal(HttpStatusCode.Unauthorized, (await first.GetAsync("/api/me")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await first.GetAsync("/health/ready")).StatusCode);
             using var pr = await Client(factory, "pr");
             using var journalist = await Client(factory, "journalist");
             using var other = await Client(factory, "other");
             using var admin = await Client(factory, "admin");
             using var pr2 = await Client(factory, "pr2");
             await Profile(pr, "pr"); await Profile(pr2, "pr"); await Profile(journalist, "journalist"); await Profile(other, "journalist");
+            var filteredMembers = await admin.GetFromJsonAsync<JsonObject>("/api/admin/members?role=journalist&q=Independiente&verification=pending");
+            Assert.Equal(2, filteredMembers!["total"]!.GetValue<int>());
+            var adminMe = await admin.GetFromJsonAsync<JsonObject>("/api/me");
+            var adminId = adminMe!["profile"]!["id"]!.GetValue<string>();
+            Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync("/api/admin/members/" + adminId + "/verify", new { status = "verified", note = "No tiene perfil profesional" })).StatusCode);
             var categories = await pr.GetFromJsonAsync<JsonArray>("/api/categories");
             var category = categories![0]!["id"]!.GetValue<string>();
             Assert.Equal(HttpStatusCode.Forbidden, (await pr.PostAsJsonAsync("/api/admin/tags", new { name = "TIC", active = true })).StatusCode);
@@ -76,6 +82,8 @@ public sealed class WorkflowTests
             }
             var exactTag = await journalist.GetFromJsonAsync<JsonObject>("/api/publications?tag=%23ti");
             Assert.Equal(1, exactTag!["total"]!.GetValue<int>());
+            var moderatedTag = await admin.GetFromJsonAsync<JsonObject>("/api/admin/publications?tag=ti&status=active&q=Etiqueta");
+            Assert.Equal(1, moderatedTag!["total"]!.GetValue<int>());
             await Ok(admin.PutAsJsonAsync("/api/admin/tags/" + ticId, new { name = "Innovación", active = false }));
             Assert.Equal(1, (await journalist.GetFromJsonAsync<JsonObject>("/api/publications?tag=innovaci%C3%B3n"))!["total"]!.GetValue<int>());
             var activeTags = await pr.GetFromJsonAsync<JsonArray>("/api/tags");
@@ -114,6 +122,7 @@ public sealed class WorkflowTests
             Assert.Equal("pending", submitted["status"]!.GetValue<string>());
             Assert.Equal(0, (await pr.GetFromJsonAsync<JsonObject>("/api/publications"))!["total"]!.GetValue<int>());
             await Ok(admin.PostAsJsonAsync("/api/admin/publications/" + id + "/review", new { status = "active", note = "Contenido pertinente", version = 2 }));
+            Assert.False((await pr.GetFromJsonAsync<JsonObject>("/api/publications/" + id))!["hasProposed"]!.GetValue<bool>());
             var search = await pr.GetFromJsonAsync<JsonObject>("/api/publications?q=agua");
             Assert.Equal(1, search!["total"]!.GetValue<int>());
             var answers = await Task.WhenAll(
@@ -121,6 +130,10 @@ public sealed class WorkflowTests
                 pr.PostAsJsonAsync("/api/publications/" + id + "/proposals", Proposal()));
             Assert.Single(answers, r => r.IsSuccessStatusCode);
             Assert.Single(answers, r => r.StatusCode == HttpStatusCode.Conflict);
+            var participantDetail = await pr.GetFromJsonAsync<JsonObject>("/api/publications/" + id);
+            Assert.True(participantDetail!["hasProposed"]!.GetValue<bool>());
+            Assert.Null(participantDetail["proposalCount"]);
+            Assert.Equal(1, (await journalist.GetFromJsonAsync<JsonObject>("/api/publications/" + id))!["proposalCount"]!.GetValue<int>());
             var received = await journalist.GetFromJsonAsync<JsonObject>("/api/proposals");
             Assert.Equal(1, received!["total"]!.GetValue<int>());
             Assert.Equal("Contacto autorizado", received["items"]![0]!["proposal"]!["contact"]!.GetValue<string>());

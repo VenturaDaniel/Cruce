@@ -77,3 +77,14 @@ Los resultados de publicaciones y solicitudes se muestran en lista o cuadrícula
 con paginación y tamaños de 6, 12 o 24 por página. El modo claro/oscuro y la vista
 elegida se guardan localmente en ese navegador. En móvil, el menú se despliega con
 un botón y las tarjetas pasan a una columna. Los iconos son SVG locales, sin CDN.
+
+Moderación admite palabras clave, estado y etiqueta; Usuarios permite nombre u
+organización, rol y verificación. Volver desde el detalle conserva filtros y página.
+Las solicitudes muestran al autor cuántas respuestas recibió; el PR ve si ya
+respondió y puede abrir su propuesta. Los totales privados de respuestas no se
+exponen a otras cuentas. El historial administrativo muestra el nombre del actor.
+
+Los formularios de publicaciones y propuestas avisan antes de abandonar cambios
+sin guardar. Las peticiones tardías de una pantalla anterior no cambian la pantalla
+actual. Las escrituras se bloquean mientras se confirma la operación; si la conexión
+falla se pide actualizar antes de reenviar. No se reintentan escrituras automáticamente.
