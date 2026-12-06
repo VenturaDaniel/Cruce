@@ -10,6 +10,20 @@ public static class Profiles
 {
     public static void Map(RouteGroupBuilder api)
     {
+        api.MapGet("/overview", async (Access access, CruceDb db) => {
+            var member = await access.MemberAsync();
+            var permissions = await access.PermissionsAsync();
+            var kind = member.ProfessionalRole == "pr" ? "request" : "opportunity";
+            return Results.Ok(new {
+                own = await db.Publications.CountAsync(p => p.AuthorId == member.Id),
+                available = member.ProfessionalRole.Length == 0 ? 0 : await db.Publications.CountAsync(p => p.Kind == kind &&
+                    p.Status == "active" && p.Deadline > DateTimeOffset.UtcNow && !db.Members.Any(m => m.Id == p.AuthorId && m.Suspended)),
+                proposals = await db.Proposals.CountAsync(p => p.AuthorId == member.Id || db.Publications.Any(x => x.Id == p.PublicationId && x.AuthorId == member.Id)),
+                pending = permissions.Contains("content.moderate") ? await db.Publications.CountAsync(p => p.Status == "pending") : 0,
+                members = permissions.Contains("profiles.verify") ? await db.Members.CountAsync() : 0,
+                reports = permissions.Contains("reports.manage") ? await db.Reports.CountAsync(r => r.Status != "closed") : 0
+            });
+        });
         api.MapGet("/me", async (Access access) =>
         {
             var member = await access.MemberAsync();

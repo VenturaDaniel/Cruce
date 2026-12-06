@@ -103,3 +103,4 @@ No elimines el volumen Docker para actualizar el código.
 - [Arquitectura, datos y configuración](docs/arquitectura.md).
 - [Permisos y recorrido de prueba](docs/funcionalidad-mvp.md).
 - [Problemas frecuentes](docs/desarrollo-local.md).
+- [Cuentas y datos de demostración](docs/demostracion.md).

@@ -1,22 +1,25 @@
 <div class="workspace">
-  <nav class="side-nav" aria-label="Panel profesional">
+  <button class="mobile-menu-toggle lg:hidden" type="button" (click)="mobileMenu.set(!mobileMenu())" [attr.aria-expanded]="mobileMenu()" aria-controls="workspace-navigation"><cruce-icon name="menu" /> Menú del espacio</button>
+  <nav id="workspace-navigation" class="side-nav" [class.mobile-open]="mobileMenu()" aria-label="Panel profesional">
     <p class="panel-label">{{ hasAdministration() ? 'Administración' : label(me()?.profile?.professionalRole || '') || 'Mi cuenta' }}</p>
-    <button type="button" (click)="navigate('home')" [class.selected]="screen() === 'home'">Inicio</button>
+    <button type="button" (click)="navigate('home')" [class.selected]="screen() === 'home'"><cruce-icon [name]="navIcons['home']" />Inicio</button>
     @if (me()?.profile?.professionalRole) {
-      <button type="button" (click)="navigate('discover')" [class.selected]="screen() === 'discover'">{{ isJournalist() ? 'Explorar oportunidades' : 'Solicitudes de periodistas' }}</button>
+      <button type="button" (click)="navigate('discover')" [class.selected]="screen() === 'discover'"><cruce-icon [name]="navIcons['discover']" />{{ isJournalist() ? 'Explorar oportunidades' : 'Solicitudes de periodistas' }}</button>
       @if (can(isJournalist() ? 'requests.create' : 'opportunities.create')) {
-        <button type="button" (click)="navigate('publish')" [class.selected]="screen() === 'publish'">{{ isJournalist() ? 'Publicar solicitud' : 'Publicar oportunidad' }}</button>
+        <button type="button" (click)="navigate('publish')" [class.selected]="screen() === 'publish'"><cruce-icon [name]="navIcons['publish']" />{{ isJournalist() ? 'Publicar solicitud' : 'Publicar oportunidad' }}</button>
       }
-      <button type="button" (click)="navigate('own')" [class.selected]="screen() === 'own'">{{ isJournalist() ? 'Mis solicitudes' : 'Mis publicaciones' }}</button>
-      <button type="button" (click)="navigate('proposals')" [class.selected]="screen() === 'proposals'">{{ isJournalist() ? 'Respuestas recibidas' : 'Mis respuestas' }}</button>
+      <button type="button" (click)="navigate('own')" [class.selected]="screen() === 'own'"><cruce-icon [name]="navIcons['own']" />{{ isJournalist() ? 'Mis solicitudes' : 'Mis publicaciones' }}</button>
+      <button type="button" (click)="navigate('proposals')" [class.selected]="screen() === 'proposals'"><cruce-icon [name]="navIcons['proposals']" />{{ isJournalist() ? 'Respuestas recibidas' : 'Mis respuestas' }}</button>
     }
-    <button type="button" (click)="navigate('profile')" [class.selected]="screen() === 'profile'">{{ hasAdministration() && !me()?.profile?.professionalRole ? 'Mi cuenta' : 'Mi perfil' }}</button>
-    @if (can('profiles.verify')) { <button type="button" (click)="navigate('members')">Usuarios y verificaciones</button> }
-    @if (can('content.moderate')) { <button type="button" (click)="navigate('moderation')">Revisar publicaciones</button> }
-    @if (can('reports.manage')) { <button type="button" (click)="navigate('reports')">Reportes</button> }
-    @if (can('categories.manage')) { <button type="button" (click)="navigate('categories')">Categorías</button> }
-    @if (can('users.manage')) { <button type="button" (click)="navigate('roles')">Roles y permisos</button> }
-    @if (can('audit.read')) { <button type="button" (click)="navigate('audit')">Registro de actividad</button> }
+    <button type="button" (click)="navigate('profile')" [class.selected]="screen() === 'profile'"><cruce-icon [name]="navIcons['profile']" />{{ hasAdministration() && !me()?.profile?.professionalRole ? 'Mi cuenta' : 'Mi perfil' }}</button>
+    @if (can('profiles.verify')) { <button type="button" (click)="navigate('members')" [class.selected]="screen() === 'members'"><cruce-icon [name]="navIcons['members']" />Usuarios y verificaciones</button> }
+    @if (can('content.moderate')) { <button type="button" (click)="navigate('moderation')" [class.selected]="screen() === 'moderation'"><cruce-icon [name]="navIcons['moderation']" />Revisar publicaciones</button> }
+    @if (can('reports.manage')) { <button type="button" (click)="navigate('reports')" [class.selected]="screen() === 'reports'"><cruce-icon [name]="navIcons['reports']" />Reportes</button> }
+    @if (can('categories.manage')) { <button type="button" (click)="navigate('categories')" [class.selected]="screen() === 'categories'"><cruce-icon [name]="navIcons['categories']" />Categorías</button> }
+    @if (can('tags.manage')) { <button type="button" (click)="navigate('tags')" [class.selected]="screen() === 'tags'"><cruce-icon [name]="navIcons['tags']" />Etiquetas</button> }
+    @if (can('users.manage')) { <button type="button" (click)="navigate('roles')" [class.selected]="screen() === 'roles'"><cruce-icon [name]="navIcons['roles']" />Roles y permisos</button> }
+    @if (can('audit.read')) { <button type="button" (click)="navigate('audit')" [class.selected]="screen() === 'audit'"><cruce-icon [name]="navIcons['audit']" />Registro de actividad</button> }
+    <div class="sidebar-note"><cruce-icon name="shield" /><p>Un espacio de confianza.<br><small>Cada publicación pasa por revisión.</small></p></div>
   </nav>
   <section class="workspace-content" [attr.aria-busy]="busy()">
     @if (busy()) { <p role="status">Cargando…</p> }
@@ -27,12 +30,25 @@
     } @else {
       @switch (screen()) {
         @case ('home') {
+          <span class="eyebrow">{{ hasAdministration() ? 'TU CENTRO DE CONTROL' : 'TU ESPACIO PROFESIONAL' }}</span>
           <h1>Hola, {{ me()!.profile.name }}</h1>
           <p>{{ hasAdministration() ? 'Gestiona CRUCE desde las opciones de administración.' : 'Gestiona tu actividad profesional en CRUCE.' }}</p>
           @if (hasAdministration()) {
+            <div class="stats-grid grid grid-cols-1 sm:grid-cols-3 gap-4">
+              @if (can('content.moderate')) { <button class="stat-card" type="button" (click)="navigate('moderation')"><cruce-icon name="shield" /><span class="stat-number">{{ overview().pending }}</span><span>Publicaciones por revisar</span></button> }
+              @if (can('profiles.verify')) { <button class="stat-card" type="button" (click)="navigate('members')"><cruce-icon name="users" /><span class="stat-number">{{ overview().members }}</span><span>Cuentas en la comunidad</span></button> }
+              @if (can('reports.manage')) { <button class="stat-card" type="button" (click)="navigate('reports')"><cruce-icon name="flag" /><span class="stat-number">{{ overview().reports }}</span><span>Reportes abiertos</span></button> }
+            </div>
             <div class="button-row">
               @if (can('content.moderate')) { <button class="primary" type="button" (click)="navigate('moderation')">Revisar publicaciones</button> }
               @if (can('profiles.verify')) { <button type="button" (click)="navigate('members')">Usuarios y verificaciones</button> }
+            </div>
+          }
+          @if (me()!.profile.professionalRole) {
+            <div class="stats-grid grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <button class="stat-card" type="button" (click)="navigate('discover')"><cruce-icon name="search" /><span class="stat-number">{{ overview().available }}</span><span>{{ isJournalist() ? 'Oportunidades disponibles' : 'Solicitudes disponibles' }}</span></button>
+              <button class="stat-card" type="button" (click)="navigate('own')"><cruce-icon name="file" /><span class="stat-number">{{ overview().own }}</span><span>Mis publicaciones</span></button>
+              <button class="stat-card" type="button" (click)="navigate('proposals')"><cruce-icon name="message" /><span class="stat-number">{{ overview().proposals }}</span><span>{{ isJournalist() ? 'Respuestas recibidas' : 'Propuestas enviadas' }}</span></button>
             </div>
           }
           <div class="button-row">
@@ -47,6 +63,7 @@
           <p>Verificación del perfil · {{ label(me()!.profile.verification) }}</p>
           @if (me()!.profile.verificationNote) { <p>{{ me()!.profile.verificationNote }}</p> }
           }
+          <div class="welcome-banner"><div><span class="eyebrow">CONEXIONES CON PROPÓSITO</span><h2>{{ hasAdministration() ? 'Una comunidad de confianza empieza contigo.' : 'La próxima historia empieza aquí.' }}</h2><p>{{ hasAdministration() ? 'Revisa el contenido y organiza las categorías y etiquetas para que cada conexión sea relevante.' : 'Explora temas relevantes, encuentra a la persona adecuada y transforma una conversación en una buena historia.' }}</p></div><cruce-icon [name]="hasAdministration() ? 'shield' : 'message'" /></div>
         }
         @case ('profile') {
           @if (hasAdministration() && !me()!.profile.professionalRole) {
@@ -83,10 +100,10 @@
             <label>Categoría<select name="category" [(ngModel)]="filters.category"><option value="">Todas</option>@for (c of categories(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }</select></label>
             <label>Tipo<select name="type" [(ngModel)]="filters.type"><option value="">Todos</option>@for (type of (isJournalist() ? opportunityTypes : requestTypes); track type) { <option>{{ type }}</option> }</select></label>
             <label>Ubicación<input name="location" [(ngModel)]="filters.location"></label>
-            <label>Etiqueta<input name="tag" [(ngModel)]="filters.tag"></label>
+            <label>Etiqueta<select name="tag" [(ngModel)]="filters.tag"><option value="">Todas las etiquetas</option>@for (tag of tags(); track tag.id) { <option [value]="tag.slug">#{{ tag.name }}</option> }</select></label>
             <label>Sección<input name="section" [(ngModel)]="filters.section"></label>
             <label>Vigente al<input name="date" type="date" [(ngModel)]="filters.date"></label>
-            <div class="full"><button class="primary" [disabled]="busy()">Buscar</button></div>
+            <div class="full button-row"><button class="primary" [disabled]="busy()"><cruce-icon name="search" /> Buscar</button><button type="button" (click)="navigate('discover')">Limpiar filtros</button></div>
           </form>
         }
         @case ('own') {
@@ -123,7 +140,7 @@
                 <label>Modalidad<input name="modality" [(ngModel)]="postForm.modality" maxlength="100"></label>
               }
               <label>Sección o tipo de contenido<input name="section" [(ngModel)]="postForm.section" maxlength="200"></label>
-              <label>Etiquetas<input name="tags" [(ngModel)]="postForm.tags" maxlength="500"></label>
+              <fieldset class="full tag-selector"><legend>Etiquetas · hasta 8</legend><p class="help-text">Selecciona los temas para que las personas adecuadas encuentren tu publicación.</p><div class="flex flex-wrap gap-2">@for (tag of tags(); track tag.id) { @if (tag.active || tagSelected(tag.name)) { <button type="button" class="tag-chip" [class.chosen]="tagSelected(tag.name)" [attr.aria-pressed]="tagSelected(tag.name)" (click)="selectTag(tag.name)">#{{ tag.name }}</button> } }</div><small>{{ tagNames(postForm.tags).length }} de 8 seleccionadas</small></fieldset>
               <label>Contacto autorizado<input name="contact" [(ngModel)]="postForm.contact" maxlength="300"></label>
               <label class="full">Enlace de apoyo<input type="url" name="supportUrl" [(ngModel)]="postForm.supportUrl"></label>
               <div class="full"><button class="primary" [disabled]="publication.invalid || busy()">Previsualizar</button></div>
@@ -140,7 +157,7 @@
             <h2>{{ d.publication.kind === 'request' ? 'Fuente requerida' : 'Qué se ofrece' }}</h2>
             <p class="preserve">{{ d.publication.offer }}</p>
             <p>{{ d.publication.speaker }}</p><p>{{ d.publication.section }} · {{ d.publication.location }}</p>
-            <p>{{ d.publication.modality }} {{ d.publication.eventAt | date:'medium' }}</p><p>{{ d.publication.tags }}</p>
+            <p>{{ d.publication.modality }} {{ d.publication.eventAt | date:'medium' }}</p><div class="flex flex-wrap gap-2">@for (tag of tagNames(d.publication.tags); track tag) { <span class="tag-chip">{{ tag }}</span> }</div>
             @if (d.publication.contact) { <h2>Contacto autorizado</h2><p>{{ d.publication.contact }}</p> }
             @if (d.publication.supportUrl) { <a [href]="d.publication.supportUrl" target="_blank" rel="noopener noreferrer">Material de apoyo</a> }
             @if (d.publication.moderationNote && (ownPost() || can('content.moderate'))) { <p class="feedback">{{ d.publication.moderationNote }}</p> }
@@ -244,7 +261,16 @@
             }
           }
         }
-        @case ('moderation') { <h1>Revisar publicaciones</h1> }
+        @case ('moderation') { <span class="eyebrow">COMUNIDAD Y CONFIANZA</span><h1>Revisar publicaciones</h1><p>Aprueba contenido relevante y acompaña cada decisión con una observación.</p> }
+        @case ('tags') {
+          <span class="eyebrow">ORGANIZA LAS CONVERSACIONES</span><h1>Etiquetas</h1><p>Crea temas como #TI o #Cultura. Las etiquetas desactivadas se conservan en el historial y dejan de ofrecerse en nuevas publicaciones.</p>
+          <form #tagEditor="ngForm" (ngSubmit)="saveTag()" class="form-grid catalog-editor">
+            <label>Nombre de la etiqueta *<input name="tagName" [(ngModel)]="tagForm.name" required maxlength="40" placeholder="Ej. TI, Cultura o Salud"></label>
+            <label class="check"><input type="checkbox" name="tagActive" [(ngModel)]="tagForm.active">Activa</label>
+            <div class="full button-row"><button class="primary" [disabled]="tagEditor.invalid || busy()"><cruce-icon name="plus" />{{ tagForm.id ? 'Guardar cambios' : 'Crear etiqueta' }}</button>@if (tagForm.id) { <button type="button" (click)="tagForm = { id: '', name: '', active: true }">Cancelar edición</button> }</div>
+          </form>
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">@for (tag of tags(); track tag.id) { <article class="catalog-card"><div class="flex items-center justify-between gap-2"><span class="tag-chip">#{{ tag.name }}</span><span class="status" [attr.data-status]="tag.active ? 'active' : 'closed'">{{ tag.active ? 'Activa' : 'Inactiva' }}</span></div><p>{{ tag.usage || 0 }} publicaciones</p><button type="button" (click)="editTag(tag)">Editar etiqueta</button></article> }</div>
+        }
         @case ('reports') {
           <h1>Reportes</h1>
           @for (report of reports(); track report.id) {
@@ -294,17 +320,22 @@
         }
       }
       @if (['discover','own','moderation'].includes(screen())) {
+        <div class="results-toolbar"><p><strong>{{ total() }}</strong> {{ total() === 1 ? 'publicación' : 'publicaciones' }}</p><div class="view-switch" role="group" aria-label="Vista de publicaciones"><button type="button" (click)="setView('list')" [attr.aria-pressed]="viewMode() === 'list'" [class.chosen]="viewMode() === 'list'" aria-label="Ver como lista"><cruce-icon name="list" /><span>Lista</span></button><button type="button" (click)="setView('grid')" [attr.aria-pressed]="viewMode() === 'grid'" [class.chosen]="viewMode() === 'grid'" aria-label="Ver como cuadrícula"><cruce-icon name="grid" /><span>Cuadrícula</span></button></div></div>
+        <div class="publication-results" [class.grid-view]="viewMode() === 'grid'" [class.list-view]="viewMode() === 'list'">
         @for (post of posts(); track post.id) {
-          <article class="content-row">
-            <span class="status">{{ label(post.status) }}</span><h2>{{ post.title }}</h2>
-            <p>{{ post.type }} · {{ post.category }} · {{ post.organization }}</p><p>{{ post.summary }}</p>
-            <p>{{ post.location }} · {{ post.deadline | date:'medium' }}</p><button type="button" (click)="viewPost(post.id)">Ver detalle</button>
+          <article class="publication-card">
+            <div class="card-top"><span class="card-category"><cruce-icon [name]="post.kind === 'request' ? 'message' : 'file'" />{{ post.category }}</span><span class="status" [attr.data-status]="post.status">{{ label(post.status) }}</span></div>
+            <div class="card-main"><p class="card-type">{{ post.type }}</p><h2><button type="button" class="card-title" (click)="viewPost(post.id)">{{ post.title }}</button></h2><p class="card-summary">{{ post.summary || 'Buscamos una fuente que aporte contexto y conocimiento a esta historia.' }}</p>
+            <div class="card-tags">@for (tag of tagNames(post.tags || ''); track tag) { @if (screen() === 'discover') { <button type="button" class="tag-chip" (click)="filterTag(tag)">{{ tag }}</button> } @else { <span class="tag-chip">{{ tag }}</span> } }</div></div>
+            <div class="card-footer"><div><p class="card-organization">{{ post.organization }}</p><p class="card-meta"><cruce-icon name="pin" />{{ post.location || 'Sin ubicación específica' }}<span>·</span><cruce-icon name="clock" />{{ post.deadline | date:'dd MMM' }}</p></div><button type="button" class="card-link" (click)="viewPost(post.id)" [attr.aria-label]="'Ver detalle: ' + post.title">Ver detalle <cruce-icon name="arrow" /></button></div>
           </article>
-        } @empty { <p>{{ screen() === 'own' ? 'Todavía no tienes publicaciones en este estado.' : 'No hay resultados para mostrar.' }}</p> }
+        } @empty { <div class="empty-state"><cruce-icon name="search" /><h2>{{ screen() === 'own' ? 'Tu próxima publicación empieza aquí' : 'Todavía no hay resultados' }}</h2><p>{{ screen() === 'own' ? 'Crea tu primera publicación y envíala a revisión.' : 'Prueba con otros filtros o vuelve más tarde para descubrir nuevas conexiones.' }}</p></div> }
+        </div>
       }
       @if (['discover','own','proposals','members','moderation','reports','audit'].includes(screen())) {
         <div class="button-row pagination"><button type="button" (click)="paginate(-1)" [disabled]="page() <= 1 || busy()">Anterior</button>
-          <span>Página {{ page() }} · {{ total() }} resultados</span>
+          <span>Página {{ page() }} de {{ totalPages() }} · {{ total() }} resultados</span>
+          @if (['discover','own','moderation'].includes(screen())) { <label class="page-size">Por página<select aria-label="Publicaciones por página" [ngModel]="publicationPageSize()" (ngModelChange)="changePageSize($event)"><option [value]="6">6</option><option [value]="12">12</option><option [value]="24">24</option></select></label> }
           <button type="button" (click)="paginate(1)" [disabled]="page() * pageSize() >= total() || busy()">Siguiente</button></div>
       }
     }

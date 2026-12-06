@@ -1,5 +1,15 @@
 <header class="site-header">
-  <a class="wordmark" href="/" aria-label="CRUCE inicio">CRUCE</a>
+  <a class="wordmark" href="/" aria-label="CRUCE inicio"><span class="brand-mark">c<span>↗</span></span>cruce<span class="brand-dot">.</span></a>
+  <span class="header-caption hidden sm:block">Conexiones que hacen noticia</span>
+  <div class="flex items-center gap-3">
+    <button class="icon-button" type="button" (click)="toggleTheme()" [attr.aria-label]="dark() ? 'Activar modo claro' : 'Activar modo oscuro'" [attr.aria-pressed]="dark()"><cruce-icon [name]="dark() ? 'sun' : 'moon'" /></button>
+    @if (access().status === 'signed-in') {
+      <form action="/auth/logout" method="post">
+        <input type="hidden" name="__RequestVerificationToken" [value]="$any(access()).logoutToken">
+        <button type="submit" class="logout-button"><cruce-icon name="logout" /><span class="hidden sm:inline">Cerrar sesión</span><span class="sr-only sm:hidden">Cerrar sesión</span></button>
+      </form>
+    }
+  </div>
 </header>
 
 <main [class.signed-in]="access().status === 'signed-in'">
@@ -11,10 +21,6 @@
         <p role="status">Comprobando tu sesión…</p>
       }
       @case ('signed-in') {
-        <form action="/auth/logout" method="post">
-          <input type="hidden" name="__RequestVerificationToken" [value]="state.logoutToken">
-          <button type="submit" class="action action-secondary">Cerrar sesión</button>
-        </form>
         <cruce-dashboard [token]="state.logoutToken" />
       }
       @case ('error') {
@@ -27,12 +33,14 @@
         <p>La pantalla de acceso está disponible. Configura Auth0 para habilitar el inicio de sesión.</p>
       }
       @default {
-        <h1 id="access-heading">Accede a CRUCE</h1>
-        <p>El punto de encuentro para periodistas y profesionales de relaciones públicas.</p>
+        <span class="eyebrow">EL PUNTO DE ENCUENTRO PROFESIONAL</span>
+        <h1 id="access-heading">Las buenas historias<br>empiezan con una conexión.</h1>
+        <p>Encuentra fuentes, comparte oportunidades y conecta con quienes hacen noticia.</p>
         @if (loginFailed) {
           <p class="feedback" role="alert">El inicio de sesión no se completó. Puedes volver a intentarlo.</p>
         }
-        <a href="/auth/login" class="action">Iniciar sesión</a>
+        <a href="/auth/login" class="action">Iniciar sesión <cruce-icon name="arrow" /></a>
+        <p class="login-note"><cruce-icon name="shield" /> Un espacio para periodistas y profesionales PR.</p>
       }
     }
   </section>

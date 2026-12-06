@@ -24,7 +24,9 @@ public static class DatabaseMigration
                 query.Parameters.AddWithValue("name", name);
                 if ((bool)(await query.ExecuteScalarAsync(ct))!) continue;
                 using var reader = new StreamReader(assembly.GetManifestResourceStream(name)!);
-                await db.Database.ExecuteSqlRawAsync(await reader.ReadToEndAsync(ct), ct);
+                await using var migration = new NpgsqlCommand(await reader.ReadToEndAsync(ct),
+                    (NpgsqlConnection)db.Database.GetDbConnection(), (NpgsqlTransaction)tx.GetDbTransaction());
+                await migration.ExecuteNonQueryAsync(ct);
                 await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO cruce_migrations (name) VALUES ({name})", ct);
             }
             await tx.CommitAsync(ct);

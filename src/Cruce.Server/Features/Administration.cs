@@ -72,15 +72,16 @@ public static class Administration
             var status = request.Query["status"].ToString();
             if (status.Length > 0) query = query.Where(p => p.Status == status);
             var page = Page(request);
+            var pageSize = int.TryParse(request.Query["pageSize"], out var requestedSize) && new[] { 6, 12, 24 }.Contains(requestedSize) ? requestedSize : 20;
             var items = await (from post in query.OrderBy(p => p.Status != "pending").ThenByDescending(p => p.CreatedAt).ThenBy(p => p.Id)
                                join author in db.Members on post.AuthorId equals author.Id
                                join category in db.Categories on post.CategoryId equals category.Id
                                select new { post.Id, post.Title, post.Kind, post.Type, post.Summary, post.Status,
-                                   post.Deadline, post.Location, category = category.Name, organization = author.Organization })
-                .Skip((page - 1) * 20).Take(20).ToArrayAsync();
+                                   post.Deadline, post.Location, post.Tags, category = category.Name, organization = author.Organization })
+                .Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync();
             return Results.Ok(new { items = items.Select(p => new { p.Id, p.Title, p.Kind, p.Type, p.Summary,
                 status = p.Status == "active" && p.Deadline <= DateTimeOffset.UtcNow ? "expired" : p.Status,
-                p.Deadline, p.Location, p.category, p.organization }), total = await query.CountAsync(), page });
+                p.Deadline, p.Location, p.Tags, p.category, p.organization }), total = await query.CountAsync(), page, pageSize });
         });
         admin.MapPost("/publications/{id:guid}/review", async (Guid id, ReviewInput input, Access access, CruceDb db) =>
         {

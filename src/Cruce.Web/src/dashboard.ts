@@ -3,6 +3,7 @@ import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { Observable } from 'rxjs';
+import { Icon } from './icon';
 
 interface Profile {
   id: string; issuer: string; subject: string; name: string; professionalRole: string;
@@ -12,6 +13,7 @@ interface Profile {
 }
 interface Me { profile: Profile; permissions: string[] }
 interface Category { id: string; name: string; parentId: string | null; active: boolean }
+interface Tag { id: string; name: string; slug: string; active: boolean; usage?: number }
 interface Post {
   id: string; authorId: string; kind: string; title: string; type: string; summary: string; description: string;
   offer: string; speaker: string; section: string; location: string; modality: string;
@@ -32,7 +34,7 @@ interface Page<T> { items: T[]; total: number; page: number }
 
 @Component({
   selector: 'cruce-dashboard',
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, Icon],
   templateUrl: './dashboard.html'
 })
 export class Dashboard implements OnInit {
@@ -44,6 +46,13 @@ export class Dashboard implements OnInit {
   protected readonly error = signal('');
   protected readonly notice = signal('');
   protected readonly categories = signal<Category[]>([]);
+  protected readonly tags = signal<Tag[]>([]);
+  protected readonly overview = signal({ own: 0, available: 0, proposals: 0, pending: 0, members: 0, reports: 0 });
+  protected readonly viewMode = signal(this.readPreference('cruce-view') === 'list' ? 'list' : 'grid');
+  protected readonly publicationPageSize = signal(12);
+  protected readonly mobileMenu = signal(false);
+  protected tagForm = { id: '', name: '', active: true };
+  protected readonly navIcons: Record<string, string> = { home: 'home', discover: 'search', publish: 'plus', own: 'file', proposals: 'message', profile: 'user', members: 'users', moderation: 'shield', reports: 'flag', categories: 'folder', tags: 'tag', roles: 'key', audit: 'clock' };
   protected readonly posts = signal<PostRow[]>([]);
   protected readonly detail = signal<Detail | null>(null);
   protected readonly proposals = signal<ProposalRow[]>([]);
@@ -96,7 +105,7 @@ export class Dashboard implements OnInit {
   }
   protected can(permission: string): boolean { return this.me()?.permissions.includes(permission) ?? false; }
   protected hasAdministration(): boolean {
-    return ['profiles.verify', 'content.moderate', 'reports.manage', 'categories.manage', 'users.manage', 'audit.read']
+    return ['profiles.verify', 'content.moderate', 'reports.manage', 'categories.manage', 'tags.manage', 'users.manage', 'audit.read']
       .some(permission => this.can(permission));
   }
   protected label(value: string): string { return this.labels[value] || value; }
@@ -109,10 +118,13 @@ export class Dashboard implements OnInit {
       this.profileForm = { ...me.profile, role: me.profile.professionalRole };
       if (!me.profile.professionalRole && !this.hasAdministration()) this.screen.set('profile');
       this.http.get<Category[]>('/api/categories').subscribe(c => this.categories.set(c));
+      this.http.get<Tag[]>('/api/tags').subscribe({ next: tags => this.tags.set(tags), error: () => this.error.set('No se pudieron cargar las etiquetas.') });
+      this.loadOverview();
       this.http.get<{ configured: boolean }>('/api/files/status').subscribe(s => this.storageReady.set(s.configured));
     });
   }
   protected navigate(screen: string): void {
+    this.mobileMenu.set(false);
     this.screen.set(screen); this.error.set(''); this.notice.set(''); this.page.set(1);
     this.confirmClose.set(false); this.preview.set(false); this.showReport.set(false); this.selectedMember.set(null);
     if (screen === 'discover' || screen === 'own') { this.filters = { q: '', category: '', type: '', location: '', tag: '', section: '', date: '', status: '' }; this.loadPosts(); }
@@ -124,6 +136,8 @@ export class Dashboard implements OnInit {
     if (screen === 'audit') this.loadAudit();
     if (screen === 'categories') this.loadCategories(true);
     if (screen === 'roles') this.loadRoles();
+    if (screen === 'tags') this.loadTags(true);
+    if (screen === 'home') this.loadOverview();
   }
   protected saveProfile(): void {
     this.run(this.http.put<Me>('/api/me', this.profileForm, { headers: this.headers() }), me => {
@@ -132,8 +146,44 @@ export class Dashboard implements OnInit {
     });
   }
   protected loadPosts(): void {
-    const params = new HttpParams({ fromObject: { ...this.filters, mode: this.screen() === 'own' ? 'own' : 'discover', page: this.page() } });
+    const params = new HttpParams({ fromObject: { ...this.filters, mode: this.screen() === 'own' ? 'own' : 'discover', page: this.page(), pageSize: this.publicationPageSize() } });
     this.run(this.http.get<Page<PostRow>>('/api/publications', { params }), result => { this.posts.set(result.items); this.total.set(result.total); });
+  }
+  private loadOverview(): void {
+    this.http.get<ReturnType<typeof this.overview>>('/api/overview').subscribe({ next: value => this.overview.set(value), error: () => {} });
+  }
+  private readPreference(key: string): string | null { try { return localStorage.getItem(key); } catch { return null; } }
+  protected setView(mode: string): void {
+    this.viewMode.set(mode);
+    try { localStorage.setItem('cruce-view', mode); } catch { /* View still works without storage. */ }
+  }
+  protected changePageSize(value: string): void {
+    this.publicationPageSize.set(Number(value)); this.page.set(1);
+    if (this.screen() === 'moderation') this.loadModeration(); else this.loadPosts();
+  }
+  protected tagNames(text: string): string[] { return text.split(/\s+/).filter(Boolean); }
+  protected selectTag(name: string): void {
+    const selected = this.tagNames(this.postForm.tags);
+    const index = selected.findIndex(t => t.toLocaleLowerCase() === ('#' + name).toLocaleLowerCase());
+    if (index >= 0) selected.splice(index, 1);
+    else if (selected.length < 8) selected.push('#' + name);
+    this.postForm.tags = selected.join(' ');
+  }
+  protected tagSelected(name: string): boolean {
+    return this.tagNames(this.postForm.tags).some(t => t.toLocaleLowerCase() === ('#' + name).toLocaleLowerCase());
+  }
+  protected filterTag(name: string): void {
+    this.filters.tag = name.replace(/^#/, '').toLocaleLowerCase(); this.page.set(1); this.loadPosts();
+  }
+  protected loadTags(admin = false): void {
+    this.run(this.http.get<Tag[]>(admin ? '/api/admin/tags' : '/api/tags'), tags => this.tags.set(tags));
+  }
+  protected editTag(tag: Tag): void { this.tagForm = { id: tag.id, name: tag.name, active: tag.active }; }
+  protected saveTag(): void {
+    const { id, ...body } = this.tagForm;
+    const request = id ? this.http.put('/api/admin/tags/' + id, body, { headers: this.headers() })
+      : this.http.post('/api/admin/tags', body, { headers: this.headers() });
+    this.run(request, () => { this.tagForm = { id: '', name: '', active: true }; this.loadTags(true); });
   }
   protected viewPost(id: string): void {
     this.run(this.http.get<Detail>('/api/publications/' + id), detail => {
@@ -197,7 +247,7 @@ export class Dashboard implements OnInit {
   protected loadReports(): void { this.loadAdmin<ReportRow>('reports', r => this.reports.set(r.items)); }
   protected loadAudit(): void { this.loadAdmin<AuditRow>('audit', r => this.audits.set(r.items)); }
   private loadAdmin<T>(resource: string, done: (r: Page<T>) => void): void {
-    this.run(this.http.get<Page<T>>('/api/admin/' + resource, { params: { page: this.page() } }), r => { done(r); this.total.set(r.total); });
+    this.run(this.http.get<Page<T>>('/api/admin/' + resource, { params: { page: this.page(), pageSize: this.publicationPageSize() } }), r => { done(r); this.total.set(r.total); });
   }
   protected reviewMember(member: MemberRow): void {
     this.selectedMember.set(member); this.reviewNote = member.verificationNote; this.reviewStatus = member.verification;
@@ -252,7 +302,11 @@ export class Dashboard implements OnInit {
       case 'audit': this.loadAudit(); break;
     }
   }
-  protected pageSize(): number { return ['members', 'moderation', 'reports', 'audit'].includes(this.screen()) ? 20 : 12; }
+  protected pageSize(): number {
+    if (['discover', 'own', 'moderation'].includes(this.screen())) return this.publicationPageSize();
+    return ['members', 'reports', 'audit'].includes(this.screen()) ? 20 : 12;
+  }
+  protected totalPages(): number { return Math.max(1, Math.ceil(this.total() / this.pageSize())); }
   protected upload(event: Event, publicationId: string | null, proposalId: string | null): void {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) return;

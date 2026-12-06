@@ -70,6 +70,18 @@ public sealed class Publication
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
     public int Version { get; set; } = 1;
 }
+public sealed class Tag
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Name { get; set; } = "";
+    public string Slug { get; set; } = "";
+    public bool Active { get; set; } = true;
+}
+public sealed class PublicationTag
+{
+    public Guid PublicationId { get; set; }
+    public Guid TagId { get; set; }
+}
 public sealed class Proposal
 {
     public Guid Id { get; set; } = Guid.NewGuid();

@@ -110,7 +110,7 @@ public static class Publications
         p.EventAt = i.EventAt;
         p.Deadline = i.Deadline;
         p.CategoryId = i.CategoryId;
-        p.Tags = Validation.Text(i.Tags, "Las etiquetas", 500);
+        await Tags.SetAsync(p, i.Tags, db);
         p.Contact = Validation.Text(i.Contact, "El contacto autorizado", 300);
         p.SupportUrl = Validation.Url(i.SupportUrl);
     }
@@ -155,7 +155,10 @@ public static class Publications
             query = query.Where(p => p.CategoryId == category || db.Categories.Any(c => c.Id == p.CategoryId && c.ParentId == category));
         var type = Validation.Text(request.Query["type"], "El tipo", 100);
         if (type.Length > 0) query = query.Where(p => p.Type == type);
-        foreach (var key in new[] { "location", "tag", "section" })
+        var tag = Tags.Normalize(Validation.Text(request.Query["tag"], "La etiqueta", 40));
+        if (tag.Length > 0) query = query.Where(p => db.PublicationTags.Any(pt => pt.PublicationId == p.Id &&
+            db.Tags.Any(t => t.Id == pt.TagId && t.Slug == tag)));
+        foreach (var key in new[] { "location", "section" })
         {
             var value = Validation.Text(request.Query[key], "El filtro", 200).ToLower();
             if (value.Length == 0) continue;
@@ -173,6 +176,7 @@ public static class Publications
                 : status == "active" ? query.Where(p => p.Status == "active" && p.Deadline > DateTimeOffset.UtcNow)
                 : query.Where(p => p.Status == status);
         var page = int.TryParse(request.Query["page"], out var n) ? Math.Clamp(n, 1, 10000) : 1;
+        var pageSize = int.TryParse(request.Query["pageSize"], out var requestedSize) && new[] { 6, 12, 24 }.Contains(requestedSize) ? requestedSize : 12;
         var total = await query.CountAsync();
         var items = await (from post in query.OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id)
                            join author in db.Members on post.AuthorId equals author.Id
@@ -180,10 +184,10 @@ public static class Publications
                            select new { post.Id, post.Title, post.Kind, post.Type, post.Summary, post.Status,
                                post.Deadline, post.Location, post.Tags, post.Section, post.CreatedAt,
                                author = author.Name, organization = author.Organization, category = cat.Name })
-                           .Skip((page - 1) * 12).Take(12).ToArrayAsync();
+                           .Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync();
         return Results.Ok(new { items = items.Select(p => new { p.Id, p.Title, p.Kind, p.Type, p.Summary,
             status = p.Status == "active" && p.Deadline <= DateTimeOffset.UtcNow ? "expired" : p.Status,
-            p.Deadline, p.Location, p.Tags, p.Section, p.CreatedAt, p.author, p.organization, p.category }), total, page });
+            p.Deadline, p.Location, p.Tags, p.Section, p.CreatedAt, p.author, p.organization, p.category }), total, page, pageSize });
     }
     private static async Task<IResult> Detail(Guid id, Access access, CruceDb db)
     {

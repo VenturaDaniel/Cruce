@@ -12,11 +12,12 @@
 | Aprobar/rechazar/retirar contenido | No | No | content.moderate |
 | Atender reportes | No | No | reports.manage |
 | Crear/desactivar categorías | No | No | categories.manage |
+| Crear/editar/desactivar etiquetas | No | No | tags.manage |
 | Gestionar roles y acceso | No | No | users.manage |
 | Consultar registro administrativo | No | No | audit.read |
 
 El rol PR contiene opportunities.create y requests.respond. Periodista contiene
-requests.create. Administrador contiene los seis permisos administrativos. Se pueden
+requests.create. Administrador contiene los siete permisos administrativos. Se pueden
 crear roles adicionales combinando permisos existentes y asignarlos a otras cuentas.
 Crear una operación nueva requiere implementarla y agregar su permiso mediante
 migración; no basta con inventar un nombre en la interfaz. El panel de usuarios se
@@ -63,3 +64,16 @@ nuevas propuestas, sin necesidad de un proceso programado.
 
 El panel muestra la decisión y su observación; no se envían avisos por correo.
 La verificación profesional y la moderación de contenido son revisiones distintas.
+
+## Etiquetas y visualización
+
+Administración mantiene el catálogo desde Etiquetas. Los autores seleccionan hasta
+ocho etiquetas en el formulario. #TI y #Cultura están disponibles inicialmente.
+Se aceptan letras, números, guiones y guiones bajos; el filtro es exacto e ignora
+mayúsculas. Una etiqueta desactivada deja de ofrecerse para nuevas asociaciones y
+se conserva en el historial. Solo administración puede crear y editar el catálogo.
+
+Los resultados de publicaciones y solicitudes se muestran en lista o cuadrícula,
+con paginación y tamaños de 6, 12 o 24 por página. El modo claro/oscuro y la vista
+elegida se guardan localmente en ese navegador. En móvil, el menú se despliega con
+un botón y las tarjetas pasan a una columna. Los iconos son SVG locales, sin CDN.

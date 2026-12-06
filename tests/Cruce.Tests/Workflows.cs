@@ -61,6 +61,27 @@ public sealed class WorkflowTests
             await Profile(pr, "pr"); await Profile(pr2, "pr"); await Profile(journalist, "journalist"); await Profile(other, "journalist");
             var categories = await pr.GetFromJsonAsync<JsonArray>("/api/categories");
             var category = categories![0]!["id"]!.GetValue<string>();
+            Assert.Equal(HttpStatusCode.Forbidden, (await pr.PostAsJsonAsync("/api/admin/tags", new { name = "TIC", active = true })).StatusCode);
+            var createdTag = await admin.PostAsJsonAsync("/api/admin/tags", new { name = "TIC", active = true });
+            Assert.True(createdTag.IsSuccessStatusCode);
+            var ticId = (await createdTag.Content.ReadFromJsonAsync<JsonObject>())!["id"]!.GetValue<string>();
+            Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync("/api/admin/tags", new { name = "#tic", active = true })).StatusCode);
+            foreach (var tagName in new[] { "#TI", "#TIC" })
+            {
+                var response = await pr.PostAsJsonAsync("/api/publications", Input("opportunity", "Etiqueta " + tagName, category, tags: tagName));
+                Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+                var taggedId = (await response.Content.ReadFromJsonAsync<JsonObject>())!["id"]!.GetValue<string>();
+                await Send(pr, taggedId, "submit", new { version = 1 });
+                await Ok(admin.PostAsJsonAsync("/api/admin/publications/" + taggedId + "/review", new { status = "active", note = "Ejemplo de filtro exacto", version = 2 }));
+            }
+            var exactTag = await journalist.GetFromJsonAsync<JsonObject>("/api/publications?tag=%23ti");
+            Assert.Equal(1, exactTag!["total"]!.GetValue<int>());
+            await Ok(admin.PutAsJsonAsync("/api/admin/tags/" + ticId, new { name = "Innovación", active = false }));
+            Assert.Equal(1, (await journalist.GetFromJsonAsync<JsonObject>("/api/publications?tag=innovaci%C3%B3n"))!["total"]!.GetValue<int>());
+            var activeTags = await pr.GetFromJsonAsync<JsonArray>("/api/tags");
+            Assert.DoesNotContain(activeTags!, t => t!["id"]!.GetValue<string>() == ticId);
+            Assert.Equal(HttpStatusCode.BadRequest, (await pr.PostAsJsonAsync("/api/publications", Input("opportunity", "Inactiva", category, tags: "#Innovación"))).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await pr.PostAsJsonAsync("/api/publications", Input("opportunity", "Desconocida", category, tags: "#NoExiste"))).StatusCode);
             var opportunity = await Post(pr, "opportunity", "Entrevista sobre ciencia urbana", category);
             var opportunityId = opportunity["id"]!.GetValue<string>();
             await Send(pr, opportunityId, "submit", new { version = 1 });
@@ -72,6 +93,14 @@ public sealed class WorkflowTests
             await Send(pr, opportunityId, "submit", new { version = 4 });
             await Ok(admin.PostAsJsonAsync("/api/admin/publications/" + opportunityId + "/review", new { status = "active", note = "Alcance corregido", version = 5 }));
             Assert.True((await journalist.GetAsync("/api/publications/" + opportunityId)).IsSuccessStatusCode);
+            for (var extra = 0; extra < 4; extra++) await Post(pr, "opportunity", "Borrador para paginación " + extra, category);
+            var adminPage = await admin.GetFromJsonAsync<JsonObject>("/api/admin/publications?pageSize=6");
+            Assert.Equal(6, adminPage!["pageSize"]!.GetValue<int>());
+            Assert.Equal(6, adminPage["items"]!.AsArray().Count);
+            var secondPage = await admin.GetFromJsonAsync<JsonObject>("/api/admin/publications?pageSize=6&page=2");
+            Assert.Single(secondPage!["items"]!.AsArray());
+            Assert.DoesNotContain(secondPage["items"]![0]!["id"]!.GetValue<string>(), adminPage["items"]!.AsArray().Select(p => p!["id"]!.GetValue<string>()));
+            Assert.All(adminPage["items"]!.AsArray(), item => Assert.NotNull(item!["tags"]));
             var reportResponse = await journalist.PostAsJsonAsync("/api/publications/" + opportunityId + "/reports", new { reason = "Revisar la fuente" });
             Assert.True(reportResponse.IsSuccessStatusCode);
             var reportId = (await reportResponse.Content.ReadFromJsonAsync<JsonObject>())!["id"]!.GetValue<string>();
@@ -134,10 +163,10 @@ public sealed class WorkflowTests
     private static Task Profile(HttpClient c, string role) => Ok(c.PutAsJsonAsync("/api/me", new {
         name = role, role, organization = "Independiente", jobTitle = "", specialties = "Ciencia", location = "Lima",
         professionalUrl = "", contact = "Contacto privado", evidenceUrl = "https://example.com/portfolio" }));
-    private static object Input(string kind, string title, string category, int version = 0) => new {
+    private static object Input(string kind, string title, string category, int version = 0, string tags = "agua") => new {
         kind, title, type = kind == "request" ? "Otro" : "Entrevista", summary = "Resumen", description = "Análisis del agua urbana",
         offer = "Una especialista", speaker = "", section = "Ciencia", location = "Lima", modality = "", eventAt = (string?)null,
-        deadline = DateTimeOffset.UtcNow.AddDays(2), categoryId = category, tags = "agua", contact = "Contacto público autorizado", supportUrl = "", version };
+        deadline = DateTimeOffset.UtcNow.AddDays(2), categoryId = category, tags, contact = "Contacto público autorizado", supportUrl = "", version };
     private static object Proposal() => new { offer = "Fuente", justification = "Conoce la necesidad", availability = "Mañana", contact = "Contacto autorizado", supportUrl = "" };
     private static async Task<JsonObject> Post(HttpClient c, string kind, string title, string category)
     {

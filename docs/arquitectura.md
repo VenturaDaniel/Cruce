@@ -15,6 +15,7 @@ caché. No se usa el correo como identificador estable.
 | Autorización | Roles, Permissions, RolePermissions y MemberRoles; depende de identidad |
 | Perfil/verificación | Datos profesionales en Members; administración y auditoría |
 | Taxonomía | Categories con categoría padre opcional; máximo dos niveles |
+| Etiquetas | Tags con nombre, slug único y estado; PublicationTags vincula publicaciones |
 | Publicaciones | Publications con tipo opportunity/request, autor y categoría |
 | Propuestas | Proposals depende de solicitud, autor PR; única pareja solicitud/autor |
 | Moderación/reportes | Reports y Audits; dependen de usuarios y publicaciones |
@@ -28,10 +29,12 @@ condicional y la administración protege al último administrador con bloqueo tr
 
 PostgreSQL es una única fuente de verdad. El índice GIN de texto en español soporta
 búsqueda de título/descripción y hay índices de autor, tipo/estado/fecha y relaciones.
-Sección, ubicación y etiquetas son campos de texto con filtros de coincidencia
-parcial; no constituyen un catálogo normalizado de etiquetas. Para el MVP no se
-requiere distribuir bases por sección. Ante mayor volumen, medir consultas y
-considerar pg_trgm, etiquetas normalizadas o un índice de búsqueda adicional.
+Sección y ubicación conservan filtros de coincidencia parcial. Las etiquetas tienen
+catálogo normalizado y una relación muchos a muchos indexada; el filtro por slug
+es exacto y acepta #TI o ti sin confundir TI con TIC. El campo Publications.Tags se
+conserva como representación legible sincronizada para los clientes actuales.
+Para el MVP no se requiere distribuir bases por sección. Ante mayor volumen, medir
+consultas y considerar pg_trgm o un índice de búsqueda adicional.
 Similitud semántica y recomendaciones requieren un diseño posterior (por ejemplo,
 vectores), evaluación de calidad y datos reales. No están implementadas.
 
@@ -44,6 +47,12 @@ una migración ya aplicada: agregar otra con número siguiente. El modelo EF y s
 índice SQL de búsqueda deben mantenerse sincronizados. No hay rollback automático;
 respaldar y ensayar restauración antes de cambiar datos de producción.
 
+002_tags.sql agrega el catálogo, conserva etiquetas existentes, crea sus relaciones
+y concede tags.manage al rol administrador. Hasta ocho etiquetas por publicación;
+solo las activas se pueden añadir. Las desactivadas ya vinculadas se conservan al
+editar y se pueden filtrar por API. Renombrar actualiza la representación legible y
+la versión de los contenidos vinculados, manteniendo la referencia por identificador.
+
 ## API
 
 Todas las rutas /api salvo /api/session requieren sesión. Las operaciones de
@@ -54,6 +63,8 @@ administración requieren su permiso; ocultar botones no sustituye esa validaci�
 | GET /api/session; GET /auth/login; POST /auth/logout | Sesión, entrada y salida |
 | GET/PUT /api/me; GET /api/profiles/{id} | Perfil propio y versión profesional visible |
 | GET /api/categories | Categorías activas |
+| GET /api/tags; GET/POST /api/admin/tags; PUT /api/admin/tags/{id} | Catálogo público para usuarios autenticados y mantenimiento con tags.manage |
+| GET /api/overview | Resumen propio y cifras administrativas según permisos |
 | GET/POST /api/publications; GET/PUT /api/publications/{id} | Listados, creación y edición autorizada |
 | POST /api/publications/{id}/submit o /close | Solicitar revisión o cerrar |
 | POST /api/publications/{id}/proposals; GET /api/proposals | Propuestas y bandejas privadas |

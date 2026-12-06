@@ -15,6 +15,8 @@ public sealed class CruceDb(DbContextOptions<CruceDb> options) : DbContext(optio
     public DbSet<Report> Reports => Set<Report>();
     public DbSet<Audit> Audits => Set<Audit>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
+    public DbSet<Tag> Tags => Set<Tag>();
+    public DbSet<PublicationTag> PublicationTags => Set<PublicationTag>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -32,6 +34,10 @@ public sealed class CruceDb(DbContextOptions<CruceDb> options) : DbContext(optio
         b.Entity<Publication>().HasOne<Member>().WithMany().HasForeignKey(x => x.AuthorId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<Publication>().HasOne<Category>().WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<Publication>().Property(x => x.Version).IsConcurrencyToken();
+        b.Entity<Tag>().HasIndex(x => x.Slug).IsUnique();
+        b.Entity<PublicationTag>().HasKey(x => new { x.PublicationId, x.TagId });
+        b.Entity<PublicationTag>().HasOne<Publication>().WithMany().HasForeignKey(x => x.PublicationId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<PublicationTag>().HasOne<Tag>().WithMany().HasForeignKey(x => x.TagId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<Publication>().HasIndex(x => new { x.Kind, x.Status, x.Deadline });
         b.Entity<Publication>().HasIndex(x => new { x.AuthorId, x.CreatedAt });
         b.Entity<Proposal>().HasOne<Publication>().WithMany().HasForeignKey(x => x.PublicationId).OnDelete(DeleteBehavior.Restrict);

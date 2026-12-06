@@ -4,6 +4,7 @@ import { registerLocaleData } from '@angular/common';
 import spanish from '@angular/common/locales/es';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { Dashboard } from './dashboard';
+import { Icon } from './icon';
 
 interface Session {
   user: { name: string | null } | null;
@@ -17,10 +18,16 @@ type AccessState =
 
 @Component({
   selector: 'cruce-login',
-  imports: [Dashboard],
+  imports: [Dashboard, Icon],
   templateUrl: './login.html',
 })
 class LoginPage {
+  protected readonly dark = signal(document.documentElement.classList.contains('dark'));
+  protected toggleTheme(): void {
+    this.dark.update(value => !value);
+    document.documentElement.classList.toggle('dark', this.dark());
+    try { localStorage.setItem('cruce-theme', this.dark() ? 'dark' : 'light'); } catch { /* Theme still works without storage. */ }
+  }
   private readonly http = inject(HttpClient);
 
   protected readonly access = signal<AccessState>({ status: 'checking' });

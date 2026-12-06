@@ -77,6 +77,16 @@ builder.Services.AddAntiforgery(options =>
 builder.Services.AddProblemDetails();
 
 var app = builder.Build();
+if (args.Contains("--seed-demo") || args.Contains("--seed-demo-proposals"))
+{
+    if (!app.Environment.IsDevelopment()) throw new InvalidOperationException("La demostración solo se permite en Development.");
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<CruceDb>();
+    await DatabaseMigration.ApplyAsync(db);
+    if (args.Contains("--seed-demo")) await DemoData.SeedAsync(db, builder.Configuration);
+    else await DemoData.ProposalsAsync(db, builder.Configuration);
+    return;
+}
 if (args.Contains("--schema-script"))
 {
     await using var scope = app.Services.CreateAsyncScope();
@@ -184,6 +194,7 @@ Profiles.Map(api);
 Publications.Map(api);
 Administration.Map(api);
 Files.Map(api);
+Tags.Map(api);
 
 app.Run();
 

@@ -17,6 +17,13 @@
   preparación, PostgreSQL local, migración, administrador y pruebas.
 - Integración R2 preparada: permisos por recurso, URLs temporales y metadatos. Falta
   configurar y validar el servicio real; la carga está oculta mientras tanto.
+- Tailwind CSS 4, iconos SVG locales, paleta verde/salvia, modo claro/oscuro,
+  navegación móvil, lista/cuadrícula y paginación de 6, 12 o 24 publicaciones.
+- Catálogo de etiquetas administrable con permisos, nombres únicos, estado activo,
+  filtro exacto y relación indexada con publicaciones.
+- Seis cuentas reales de demostración en el tenant de desarrollo: tres PR y tres
+  periodistas; seis publicaciones aprobadas y tres postulaciones ficticias.
+  Ver docs/demostracion.md para cuentas y herramientas, sin contraseñas en Git.
 
 ## Reglas de la versión actual
 
@@ -47,7 +54,8 @@ comprueba que pendiente/borrador no sean descubribles, aprobación, búsqueda,
 propiedad, contactos privados, propuestas concurrentes, roles y revocación,
 suspensión, auditoría y protección CSRF. La prueba sustituye Auth0 únicamente en el
 host de pruebas. Se revisaron visualmente el perfil, borrador y moderación en una
-base aislada; no se crearon usuarios de prueba dentro del tenant de Auth0.
+base aislada. En esta ampliación se crearon seis cuentas explícitas de demostración
+en Auth0, con credenciales separadas guardadas en User Secrets.
 
 La transferencia real y CORS de R2 están pendientes por falta de configuración.
 Se configuró y confirmó el acceso de la cuenta administradora inicial en el equipo
